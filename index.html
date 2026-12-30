@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Midnight Train, Season 1: The Secret Journey — A vintage noir detective mystery game.">
+  <meta name="theme-color" content="#120b07">
+  <title>Midnight Train — Season 1: The Secret Journey</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-frame">
+    <!-- TITLE SCREEN -->
+    <section id="title-screen" class="screen active" aria-label="Title Screen">
+      <div class="title-art-wrap" id="title-svg-wrap" aria-hidden="true"></div>
+      <div class="rain-overlay" aria-hidden="true"></div>
+      <div class="fog-overlay" aria-hidden="true"></div>
+      <div class="title-content">
+        <p class="title-eyebrow">SEASON 1</p>
+        <h1 class="title-heading">MIDNIGHT TRAIN</h1>
+        <p class="title-subtitle">The Secret Journey</p>
+        <div class="title-rule" aria-hidden="true"></div>
+        <div class="title-actions">
+          <button id="btn-continue" class="btn btn-gold hidden" type="button">
+            Continue
+            <span id="continue-meta" class="btn-sub"></span>
+          </button>
+          <button id="btn-new-game" class="btn btn-crimson" type="button">New Game</button>
+        </div>
+        <p class="title-note">Tap anywhere for sound &middot; Best played with headphones</p>
+      </div>
+    </section>
+
+    <!-- MAIN GAME SHELL -->
+    <div id="game-shell" class="screen hidden" aria-label="Game">
+      <header id="top-bar" class="top-bar">
+        <div class="clock-chip" aria-live="polite">
+          <span class="clock-dot" aria-hidden="true"></span>
+          <span id="clock-display">11:00 PM</span>
+        </div>
+        <div id="location-display" class="location-name">Platform 4</div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">
+          <svg id="mute-icon-on" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <svg id="mute-icon-off" class="hidden" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </header>
+
+      <main id="scene-stage" class="scene-stage">
+        <div id="scene-visual" class="scene-visual">
+          <div id="scene-svg-wrap" class="scene-svg-wrap" aria-hidden="true"></div>
+          <div id="rain-layer" class="rain-overlay" aria-hidden="true"></div>
+          <div id="fog-layer" class="fog-overlay hidden" aria-hidden="true"></div>
+          <div id="blackout-layer" class="blackout-overlay hidden" aria-hidden="true"></div>
+          <div id="hotspots-layer" class="hotspots-layer" aria-label="Interactive objects"></div>
+        </div>
+
+        <section id="dialogue-panel" class="dialogue-panel" aria-live="polite">
+          <div class="dlg-header">
+            <div id="dlg-portrait" class="dlg-portrait hidden" aria-hidden="true"></div>
+            <div class="dlg-meta">
+              <div id="dlg-speaker" class="dlg-speaker">Narrator</div>
+              <div id="dlg-subtag" class="dlg-subtag hidden"></div>
+            </div>
+            <span id="dlg-tap-hint" class="dlg-tap-hint hidden">Tap to skip</span>
+          </div>
+          <div id="dlg-text-box" class="dlg-text-box" role="button" tabindex="0" aria-label="Dialogue text, tap to continue or skip">
+            <p id="dlg-text" class="dlg-text"></p>
+          </div>
+          <div id="dlg-actions" class="dlg-actions"></div>
+        </section>
+      </main>
+
+      <nav id="bottom-bar" class="bottom-bar" aria-label="Case tools">
+        <button id="nav-map" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Map</span>
+        </button>
+        <button id="nav-evidence" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>Evidence</span>
+          <span id="evidence-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button id="nav-people" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="16.5" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M16.5 14.2c2.2 0 4 1.5 4 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>People</span>
+        </button>
+        <button id="nav-board" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="8" cy="9" r="1.5" fill="currentColor"/>
+            <circle cx="16" cy="10" r="1.5" fill="currentColor"/>
+            <circle cx="12" cy="14" r="1.5" fill="currentColor"/>
+            <path d="M8 9l8 1M8 9l4 5M16 10l-4 4" fill="none" stroke="currentColor" stroke-width="1.3"/>
+          </svg>
+          <span>Board</span>
+        </button>
+        <button id="nav-hint" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M10 19h4M10.5 21.5h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <span>Hint</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- MODAL OVERLAY -->
+    <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-title" class="modal-title">Case File</h2>
+          <button id="modal-close" class="modal-close" type="button" aria-label="Close popup">&times;</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- TOAST BANNER -->
+    <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
