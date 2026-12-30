@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Midnight Train, Season 1: The Secret Journey — A vintage noir detective mystery game.">
+  <meta name="description" content="Midnight Train, Season 1: The Secret Journey — A vintage noir detective mystery browser game.">
   <meta name="theme-color" content="#120b07">
   <title>Midnight Train — Season 1: The Secret Journey</title>
   <link rel="stylesheet" href="style.css">
@@ -12,11 +12,12 @@
   <div id="app" class="app-frame">
     <!-- TITLE SCREEN -->
     <section id="title-screen" class="screen active" aria-label="Title Screen">
-      <div class="title-art-wrap" id="title-svg-wrap" aria-hidden="true"></div>
-      <div class="rain-overlay" aria-hidden="true"></div>
+      <div class="title-art-wrap" id="title-art-wrap" aria-hidden="true"></div>
+      <div class="rain-overlay heavy" aria-hidden="true"></div>
       <div class="fog-overlay" aria-hidden="true"></div>
+      <div class="vignette-overlay" aria-hidden="true"></div>
       <div class="title-content">
-        <p class="title-eyebrow">SEASON 1</p>
+        <p class="title-eyebrow">SEASON 1 &middot; AN INTERACTIVE NOIR MYSTERY</p>
         <h1 class="title-heading">MIDNIGHT TRAIN</h1>
         <p class="title-subtitle">The Secret Journey</p>
         <div class="title-rule" aria-hidden="true"></div>
@@ -27,14 +28,15 @@
           </button>
           <button id="btn-new-game" class="btn btn-crimson" type="button">New Game</button>
         </div>
-        <p class="title-note">Tap anywhere for sound &middot; Best played with headphones</p>
+        <p id="title-endings-meta" class="title-meta hidden"></p>
+        <p class="title-note">Tap anywhere for sound &middot; Autosaves in your browser</p>
       </div>
     </section>
 
     <!-- MAIN GAME SHELL -->
     <div id="game-shell" class="screen hidden" aria-label="Game">
       <header id="top-bar" class="top-bar">
-        <div class="clock-chip" aria-live="polite">
+        <div id="clock-chip" class="clock-chip" aria-live="polite">
           <span class="clock-dot" aria-hidden="true"></span>
           <span id="clock-display">11:00 PM</span>
         </div>
@@ -53,24 +55,29 @@
 
       <main id="scene-stage" class="scene-stage">
         <div id="scene-visual" class="scene-visual">
-          <div id="scene-svg-wrap" class="scene-svg-wrap" aria-hidden="true"></div>
+          <div id="scene-art-wrap" class="scene-art-wrap" aria-hidden="true"></div>
+          <div id="lamp-layer" class="lamp-overlay" aria-hidden="true"></div>
+          <div id="dust-layer" class="dust-overlay" aria-hidden="true"></div>
           <div id="rain-layer" class="rain-overlay" aria-hidden="true"></div>
           <div id="fog-layer" class="fog-overlay hidden" aria-hidden="true"></div>
           <div id="blackout-layer" class="blackout-overlay hidden" aria-hidden="true"></div>
+          <div class="vignette-overlay" aria-hidden="true"></div>
           <div id="hotspots-layer" class="hotspots-layer" aria-label="Interactive objects"></div>
         </div>
 
         <section id="dialogue-panel" class="dialogue-panel" aria-live="polite">
-          <div class="dlg-header">
-            <div id="dlg-portrait" class="dlg-portrait hidden" aria-hidden="true"></div>
-            <div class="dlg-meta">
-              <div id="dlg-speaker" class="dlg-speaker">Narrator</div>
-              <div id="dlg-subtag" class="dlg-subtag hidden"></div>
+          <div class="dlg-card">
+            <div class="dlg-header">
+              <div id="dlg-portrait" class="dlg-portrait hidden" aria-hidden="true"></div>
+              <div class="dlg-meta">
+                <div id="dlg-speaker" class="dlg-speaker">Narrator</div>
+                <div id="dlg-subtag" class="dlg-subtag hidden"></div>
+              </div>
+              <span id="dlg-tap-hint" class="dlg-tap-hint hidden">Tap to skip</span>
             </div>
-            <span id="dlg-tap-hint" class="dlg-tap-hint hidden">Tap to skip</span>
-          </div>
-          <div id="dlg-text-box" class="dlg-text-box" role="button" tabindex="0" aria-label="Dialogue text, tap to continue or skip">
-            <p id="dlg-text" class="dlg-text"></p>
+            <div id="dlg-text-box" class="dlg-text-box" role="button" tabindex="0" aria-label="Dialogue text, tap to continue or skip">
+              <p id="dlg-text" class="dlg-text"></p>
+            </div>
           </div>
           <div id="dlg-actions" class="dlg-actions"></div>
         </section>
