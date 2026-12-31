@@ -1022,7 +1022,7 @@ body {
 .nav-badge {
   position: absolute;
   top: 4px;
-  right: 7px;
+  left: calc(50% + 4px);
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
