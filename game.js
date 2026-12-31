@@ -1,4 +1,4 @@
-/* Midnight Train, Season 1: The Secret Journey — Upgraded Game Engine */
+/* Midnight Train, Season 1: The Secret Journey — Interactive 3D & Live-Cast Game Engine */
 (function () {
   "use strict";
 
@@ -7,18 +7,19 @@
   var DAWN_MINUTES = 330; // 5:30 AM
   var DATA = window.GAME_DATA;
   var AUDIO = window.MidnightAudio;
+  var S3D = window.Stage3D;
 
   function defaultState() {
     return {
       phase: "title", // title | scene1 | scene2 | scene3 | investigate | confrontation | board | ending | scene8 | scene9
-      clockMinutes: -60, // 11:00 PM
+      clockMinutes: -60,
       solvedClockMinutes: null,
       currentRoom: "victor_cabin",
       scene1EnvelopeRead: false,
       scene9EnvelopeRead: false,
       dinnerAsked: {},
-      evidence: [], // ["ev_1", ...]
-      deductions: [], // ["ded_note", ...]
+      evidence: [],
+      deductions: [],
       examined: {},
       askedTopics: {},
       defensive: {},
@@ -30,6 +31,7 @@
       secretRoomOpen: false,
       foundPen: false,
       suitcaseOpened: false,
+      note3DJoined: false,
       board: { who: null, motive: null, how: null, proofs: [] },
       endingType: null,
       forcedDawn: false,
@@ -53,12 +55,13 @@
   var activeSuspectReply = "";
   var activeSuspectReplyTag = "";
   var presentMode = false;
-  var keypadDigits = "";
+  var stageCastIds = [];
 
   var el = {};
   function cacheDom() {
     el.titleScreen = document.getElementById("title-screen");
     el.titleArtWrap = document.getElementById("title-art-wrap");
+    el.titleCastStrip = document.getElementById("title-cast-strip");
     el.btnContinue = document.getElementById("btn-continue");
     el.continueMeta = document.getElementById("continue-meta");
     el.btnNewGame = document.getElementById("btn-new-game");
@@ -68,6 +71,7 @@
     el.clockChip = document.getElementById("clock-chip");
     el.clockDisplay = document.getElementById("clock-display");
     el.locationDisplay = document.getElementById("location-display");
+    el.btnCamReset = document.getElementById("btn-cam-reset");
     el.btnMute = document.getElementById("btn-mute");
     el.muteIconOn = document.getElementById("mute-icon-on");
     el.muteIconOff = document.getElementById("mute-icon-off");
@@ -75,11 +79,16 @@
     el.sceneVisual = document.getElementById("scene-visual");
     el.sceneArtWrap = document.getElementById("scene-art-wrap");
     el.lampLayer = document.getElementById("lamp-layer");
-    el.dustLayer = document.getElementById("dust-layer");
     el.rainLayer = document.getElementById("rain-layer");
     el.fogLayer = document.getElementById("fog-layer");
     el.blackoutLayer = document.getElementById("blackout-layer");
+    el.props3dLayer = document.getElementById("props-3d-layer");
+    el.actors3dLayer = document.getElementById("actors-3d-layer");
     el.hotspotsLayer = document.getElementById("hotspots-layer");
+    el.carNavOverlay = document.getElementById("car-nav-overlay");
+    el.btnWalkPrev = document.getElementById("btn-walk-prev");
+    el.btnWalkNext = document.getElementById("btn-walk-next");
+    el.liveSpeakerBust = document.getElementById("live-speaker-bust");
 
     el.dlgPortrait = document.getElementById("dlg-portrait");
     el.dlgSpeaker = document.getElementById("dlg-speaker");
@@ -89,7 +98,6 @@
     el.dlgText = document.getElementById("dlg-text");
     el.dlgActions = document.getElementById("dlg-actions");
 
-    el.bottomBar = document.getElementById("bottom-bar");
     el.navMap = document.getElementById("nav-map");
     el.navEvidence = document.getElementById("nav-evidence");
     el.evidenceBadge = document.getElementById("evidence-badge");
@@ -206,7 +214,7 @@
     el.toast.className = "toast-banner" + (kind ? " " + kind : "");
     toastTimer = setTimeout(function () {
       el.toast.classList.add("hidden");
-    }, 2700);
+    }, 2600);
   }
 
   function updateMuteUI() {
@@ -302,6 +310,15 @@
     return true;
   }
 
+  function clear3DStageLayers() {
+    el.props3dLayer.innerHTML = "";
+    el.actors3dLayer.innerHTML = "";
+    el.hotspotsLayer.innerHTML = "";
+    el.carNavOverlay.classList.add("hidden");
+    el.liveSpeakerBust.classList.add("hidden");
+    stageCastIds = [];
+  }
+
   function setSceneVisual(artKey, opts) {
     opts = opts || {};
     var src = DATA.ASSETS[artKey] || "";
@@ -314,19 +331,59 @@
         el.sceneArtWrap.innerHTML =
           '<img src="' + src + '" data-key="' + artKey + '" alt="' + artKey.replace(/_/g, " ") + '" draggable="false">';
         el.sceneVisual.classList.remove("fading");
-      }, 80);
+      }, 70);
     }
 
-    el.sceneVisual.classList.toggle("train-sway", !!opts.sway);
     el.sceneVisual.classList.toggle("heavy-rain", !!opts.heavyRain);
     el.rainLayer.classList.toggle("hidden", opts.rain === false);
     el.lampLayer.classList.toggle("hidden", opts.lamp === false);
-    el.dustLayer.classList.toggle("hidden", opts.dust === false);
     el.fogLayer.classList.toggle("hidden", !opts.fog);
     el.blackoutLayer.classList.toggle("hidden", !opts.blackout);
 
+    S3D.setMode("game");
+    S3D.setSway(!!opts.sway);
+    if (!opts.keepCamera) {
+      S3D.resetCamera();
+    }
     AUDIO.setTrainMoving(!!opts.sway);
     AUDIO.setRainIntensity(opts.rain === false ? 0.04 : (opts.heavyRain ? 0.2 : 0.11));
+  }
+
+  /* ==================== LIVE SPEAKER SPOTLIGHTING ==================== */
+  function syncSpeakerStage(portraitKey) {
+    // Highlight matching actor in 3D room if present; otherwise show floating live bust
+    var actorBtns = el.actors3dLayer.querySelectorAll(".actor-3d");
+    var inRoom = stageCastIds.indexOf(portraitKey) !== -1;
+
+    if (actorBtns.length > 0 && portraitKey && inRoom) {
+      el.liveSpeakerBust.classList.add("hidden");
+      actorBtns.forEach(function (btn) {
+        var cid = btn.getAttribute("data-char");
+        btn.classList.toggle("speaking", cid === portraitKey);
+        btn.classList.toggle("dimmed", cid !== portraitKey);
+        if (cid === portraitKey) {
+          var ax = parseFloat(btn.getAttribute("data-x")) || 50;
+          S3D.focusAt(ax, 50, 38);
+        }
+      });
+      return;
+    }
+
+    // Reset room actor dimming when narrator or detective speaks
+    actorBtns.forEach(function (btn) {
+      btn.classList.remove("speaking");
+      btn.classList.toggle("dimmed", !!portraitKey && stageCastIds.length >= 4);
+    });
+
+    var hasActiveHotspots = el.hotspotsLayer.children.length > 0;
+    if (portraitKey && DATA.CHARACTERS[portraitKey] && state.phase !== "investigate" && !hasActiveHotspots) {
+      el.liveSpeakerBust.innerHTML =
+        '<img src="' + DATA.CHARACTERS[portraitKey] + '" alt="' + portraitKey + '" draggable="false">';
+      el.liveSpeakerBust.classList.toggle("left", portraitKey === "detective");
+      el.liveSpeakerBust.classList.remove("hidden");
+    } else {
+      el.liveSpeakerBust.classList.add("hidden");
+    }
   }
 
   /* ==================== TYPEWRITER & DIALOGUE ==================== */
@@ -355,12 +412,14 @@
     } else {
       el.dlgSubtag.classList.add("hidden");
     }
-    if (portraitKey && DATA.PORTRAITS[portraitKey]) {
-      el.dlgPortrait.innerHTML = DATA.PORTRAITS[portraitKey];
+    if (portraitKey && DATA.CHARACTERS[portraitKey]) {
+      el.dlgPortrait.innerHTML = DATA.renderAvatar(portraitKey, speaker);
       el.dlgPortrait.classList.remove("hidden");
     } else {
       el.dlgPortrait.classList.add("hidden");
     }
+
+    syncSpeakerStage(portraitKey);
 
     typingFullText = text || "";
     if (instant || !typingFullText) {
@@ -433,15 +492,58 @@
     ]);
   }
 
+  /* ==================== 3D ENSEMBLE CAST RENDERER ==================== */
+  function renderEnsembleCast(entries, onActorClick) {
+    el.actors3dLayer.innerHTML = "";
+    stageCastIds = [];
+    var isEnsemble = entries.length >= 4;
+    entries.forEach(function (cfg) {
+      stageCastIds.push(cfg.charId);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      if (cfg.domId) btn.id = cfg.domId;
+      btn.className = "actor-3d" + (isEnsemble ? " ensemble" : "") + (cfg.asked ? " asked" : "");
+      btn.setAttribute("data-char", cfg.charId);
+      btn.setAttribute("data-x", String(cfg.x));
+      btn.setAttribute("aria-label", cfg.label);
+      btn.style.left = cfg.x + "%";
+      btn.style.height = (cfg.height || 70) + "%";
+      btn.style.transform = "translate3d(-50%, 0, " + (cfg.z || 20) + "px)";
+      btn.innerHTML =
+        '<img class="actor-3d-img" src="' + DATA.CHARACTERS[cfg.charId] + '" alt="' + cfg.label + '" draggable="false">' +
+        (cfg.showTag !== false
+          ? '<span class="actor-3d-tag"><span class="actor-3d-dot"></span>' + cfg.label + '</span>'
+          : '');
+      if (onActorClick) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          onActorClick(cfg);
+        });
+      }
+      el.actors3dLayer.appendChild(btn);
+    });
+  }
+
   /* ==================== TITLE SCREEN ==================== */
   function showTitleScreen() {
     stopTyping();
     closeModal();
     state.phase = "title";
+    S3D.setMode("title");
+    S3D.setSway(false);
     el.gameShell.classList.add("hidden");
     el.titleScreen.classList.remove("hidden");
     el.titleArtWrap.innerHTML =
       '<img src="' + DATA.ASSETS.title + '" alt="Midnight Train locomotive" draggable="false">';
+
+    // Real human cast silhouettes standing before the locomotive storm
+    el.titleCastStrip.innerHTML =
+      '<img class="title-cast-actor" src="' + DATA.CHARACTERS.mira + '" alt="" draggable="false">' +
+      '<img class="title-cast-actor" src="' + DATA.CHARACTERS.victor + '" alt="" draggable="false">' +
+      '<img class="title-cast-actor center" src="' + DATA.CHARACTERS.detective + '" alt="" draggable="false">' +
+      '<img class="title-cast-actor" src="' + DATA.CHARACTERS.lena + '" alt="" draggable="false">' +
+      '<img class="title-cast-actor" src="' + DATA.CHARACTERS.thomas + '" alt="" draggable="false">';
+
     AUDIO.setTrainMoving(false);
     AUDIO.setRainIntensity(0.14);
 
@@ -470,28 +572,28 @@
     el.gameShell.classList.remove("hidden");
   }
 
-  /* ==================== SCENE 1: RAINY STATION ==================== */
+  /* ==================== SCENE 1: RAINY STATION & 3D ENVELOPE ==================== */
   function startScene1() {
     enterGameShell();
     closeModal();
+    clear3DStageLayers();
     state.phase = "scene1";
     state.clockMinutes = -60;
     saveGame();
     updateTopBar("Platform 4");
-    el.hotspotsLayer.innerHTML = "";
-    setSceneVisual("station", { sway: false, rain: true, heavyRain: true, fog: true, lamp: true, dust: false });
+    setSceneVisual("station", { sway: false, rain: true, heavyRain: true, fog: true, lamp: true });
 
     if (!state.scene1EnvelopeRead) {
       setDialogueLine(
         "Platform 4",
-        "Cold rain lashes the wet cobblestones. On the wooden bench rests a black envelope sealed in crimson wax. Tap it to open.",
+        "Cold rain lashes the wet stones. Drag to look around the 3D platform, then tap the wax-sealed Black Envelope on the bench.",
         null,
         "11:00 PM — Rainy Station"
       );
       setActions([
         {
           id: "btn-scene1-open",
-          label: "Inspect Envelope",
+          label: "Pick Up 3D Envelope",
           cls: "btn-gold",
           onClick: openFirstEnvelope
         }
@@ -500,7 +602,7 @@
       hs.type = "button";
       hs.id = "hs_first_envelope";
       hs.className = "hotspot envelope";
-      hs.style.left = "23%";
+      hs.style.left = "25%";
       hs.style.top = "74%";
       hs.setAttribute("aria-label", "Black Envelope");
       hs.innerHTML =
@@ -521,21 +623,19 @@
     state.scene1EnvelopeRead = true;
     saveGame();
     el.hotspotsLayer.innerHTML = "";
-    openModal("Black Envelope", function (body) {
-      body.innerHTML =
-        '<div class="ticket-stub">MIDNIGHT EXPRESS &middot; CAR 4 &middot; 11:30 PM &middot; NO RETURN</div>' +
-        '<div class="letter-card">"Someone on this train is not who they claim to be."<br><br><em>— No signature. Only your name on the wax seal.</em></div>';
-      var go = document.createElement("button");
-      go.type = "button";
-      go.id = "btn-close-first-letter";
-      go.className = "btn btn-gold btn-block";
-      go.textContent = "Step Toward the Train";
-      go.addEventListener("click", function () {
-        AUDIO.playClick();
-        closeModal();
-        playScene1IntroDialogue();
+    openModal("3D Black Envelope", function (body) {
+      S3D.build3DEnvelopeWidget(body, {
+        ticketText: "MIDNIGHT EXPRESS · CAR 4 · 11:30 PM",
+        letterQuote: "\"Someone on this train is not who they claim to be.\"",
+        subNote: "— Sealed with your initials, J.W.",
+        buttonId: "btn-close-first-letter",
+        buttonLabel: "Pocket Ticket & Board Train",
+        audio: AUDIO,
+        onContinue: function () {
+          closeModal();
+          playScene1IntroDialogue();
+        }
       });
-      body.appendChild(go);
     }, "first-envelope");
   }
 
@@ -546,26 +646,28 @@
         speaker: "Detective",
         portrait: "detective",
         subtag: "11:00 PM — Platform 4",
-        text: "A brass train ticket and one chilling sentence: \"Someone on this train is not who they claim to be.\""
+        text: "A brass ticket and one warning: \"Someone on this train is not who they claim to be.\""
       },
       {
         speaker: "Detective",
         portrait: "detective",
-        text: "Twelve years ago I closed the Harrow Bridge case and walked away. Tonight, someone is dragging me back onto the rails."
+        text: "Twelve years ago I closed the Harrow Bridge crash case and walked away. Tonight, someone is calling me back."
       }
-    ], startScene2, "Board the Train");
+    ], startScene2, "Step Aboard");
   }
 
-  /* ==================== SCENE 2: BOARDING & DINNER ==================== */
+  /* ==================== SCENE 2: LIVE 3D CAST DINNER ==================== */
   function startScene2() {
     enterGameShell();
     closeModal();
+    clear3DStageLayers();
     state.phase = "scene2";
     state.clockMinutes = -30;
     saveGame();
-    updateTopBar("Dining Room");
-    el.hotspotsLayer.innerHTML = "";
-    setSceneVisual("dining_room", { sway: true, rain: true, fog: false, lamp: true, dust: true });
+    updateTopBar("Dining Car — 11:30 PM");
+    setSceneVisual("dining_room", { sway: true, rain: true, fog: false, lamp: true });
+
+    renderDinner3DCast();
 
     var order = ["victor", "mira", "arthur", "thomas", "lena"];
     var remaining = order.filter(function (id) { return !state.dinnerAsked[id]; });
@@ -576,14 +678,15 @@
       playDialogueSequence([
         {
           speaker: "Narrator",
-          subtag: "11:30 PM — Boarding & Tutorial",
-          text: "The iron wheels begin their slow rhythm. Tap glowing hotspots to search rooms, tap text anytime to skip typing, and use the bottom bar for your Map, Evidence, People, Board, and Hint."
+          subtag: "11:30 PM — Boarding & 3D Controls",
+          text: "The train rolls into the storm. Drag anywhere on a 3D scene to look around, walk car-to-car via door buttons or Map, and tap people or clues directly in 3D."
         },
         {
-          speaker: "Narrator",
-          text: "Before midnight, all five people aboard gather in the dining room. Tap each passenger card to ask one question before retiring."
+          speaker: "Detective",
+          portrait: "detective",
+          text: "All five passengers are gathered right here in the dining car. Tap each person in the room to ask one question before midnight."
         }
-      ], renderDinnerChoices, "Meet Passengers");
+      ], renderDinnerChoices, "Speak to Passengers");
     } else if (remaining.length > 0) {
       renderDinnerChoices();
     } else {
@@ -591,11 +694,45 @@
     }
   }
 
+  function renderDinner3DCast() {
+    var layout = [
+      { id: "mira", x: 14, h: 66, z: 22 },
+      { id: "victor", x: 32, h: 72, z: 32 },
+      { id: "thomas", x: 50, h: 74, z: 14 },
+      { id: "arthur", x: 68, h: 70, z: 28 },
+      { id: "lena", x: 86, h: 66, z: 22 }
+    ];
+    var cast = layout.map(function (c) {
+      var s = DATA.SUSPECTS[c.id];
+      var shortLbl = c.id === "mira" ? "Dr. Sen" : (c.id === "lena" ? "Clara" : s.name.split(" ")[0]);
+      var asked = !!state.dinnerAsked[c.id];
+      return {
+        domId: "actor-dinner-" + c.id,
+        charId: c.id,
+        x: c.x,
+        height: c.h,
+        z: c.z,
+        asked: asked,
+        label: shortLbl + (asked ? " ✓" : "")
+      };
+    });
+    renderEnsembleCast(cast, function (cfg) {
+      if (state.phase !== "scene2") return;
+      AUDIO.playClick();
+      if (state.dinnerAsked[cfg.charId]) {
+        showToast("Already spoke with " + DATA.SUSPECTS[cfg.charId].name + ".", "");
+        return;
+      }
+      askDinnerSuspect(cfg.charId);
+    });
+  }
+
   function renderDinnerChoices() {
-    el.hotspotsLayer.innerHTML = "";
+    renderDinner3DCast();
+    S3D.resetCamera();
     var order = ["victor", "mira", "arthur", "thomas", "lena"];
     var remaining = order.filter(function (id) { return !state.dinnerAsked[id]; });
-    updateTopBar("Dining Room");
+    updateTopBar("Dining Car — Dinner");
 
     if (remaining.length === 0) {
       finishDinnerPrompt();
@@ -603,16 +740,16 @@
     }
 
     setDialogueLine(
-      "Narrator",
-      "Five passengers share the swaying dining car. Tap someone below to ask one question (" + remaining.length + " left).",
+      "Dining Room",
+      "Tap any passenger directly in the 3D car above (or tap their badge below) to question them (" + remaining.length + " left).",
       null,
-      "11:30 PM — Dinner",
+      "11:30 PM — Live Cast",
       true
     );
 
     el.dlgActions.innerHTML = "";
-    var grid = document.createElement("div");
-    grid.className = "dinner-grid";
+    var strip = document.createElement("div");
+    strip.className = "dinner-strip";
     order.forEach(function (id) {
       var s = DATA.SUSPECTS[id];
       var asked = !!state.dinnerAsked[id];
@@ -620,31 +757,32 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.id = "dinner-ask-" + id;
-      btn.className = "dinner-card" + (asked ? " asked" : "");
+      btn.className = "dinner-pill" + (asked ? " asked" : "");
       btn.disabled = asked;
       btn.innerHTML =
-        '<span class="dinner-card-pic">' + DATA.PORTRAITS[s.portrait] + '</span>' +
-        '<span>' + lbl + '<span class="dinner-card-meta">' + (asked ? "Asked ✓" : s.role) + '</span></span>';
+        '<span class="dinner-pill-pic">' + DATA.renderAvatar(s.portrait, s.name) + '</span>' +
+        '<span>' + lbl + (asked ? " &#10003;" : "") + '</span>';
       btn.addEventListener("click", function () {
         if (asked) return;
         AUDIO.playClick();
         askDinnerSuspect(id);
       });
-      grid.appendChild(btn);
+      strip.appendChild(btn);
     });
 
     var endBtn = document.createElement("button");
     endBtn.type = "button";
     endBtn.id = "dinner-skip";
     endBtn.className = "btn btn-crimson";
-    endBtn.style.minHeight = "52px";
+    endBtn.style.flex = "1 1 120px";
+    endBtn.style.minHeight = "48px";
     endBtn.textContent = "End Dinner";
     endBtn.addEventListener("click", function () {
       AUDIO.playClick();
       startScene3Blackout();
     });
-    grid.appendChild(endBtn);
-    el.dlgActions.appendChild(grid);
+    strip.appendChild(endBtn);
+    el.dlgActions.appendChild(strip);
   }
 
   function askDinnerSuspect(id) {
@@ -652,23 +790,24 @@
     state.dinnerAsked[id] = true;
     saveGame();
     playDialogueSequence([
-      { speaker: "Narrator", portrait: s.portrait, text: s.dinnerIntro },
+      { speaker: s.name, portrait: s.portrait, subtag: s.role, text: s.dinnerIntro },
       { speaker: "Detective", portrait: "detective", text: s.dinnerQ },
       { speaker: s.name, portrait: s.portrait, subtag: s.role, text: s.dinnerA }
     ], renderDinnerChoices, "Back to Table");
   }
 
   function finishDinnerPrompt() {
+    S3D.resetCamera();
     setDialogueLine(
       "Detective",
-      "You've spoken to all five passengers. Something cold hums behind every polite smile. Then the train clock ticks toward midnight...",
+      "You've spoken to all five passengers. Behind every polite glance sits an old fear. Then the carriage clock ticks to 12:00...",
       "detective",
       "11:58 PM"
     );
     setActions([
       {
         id: "btn-to-blackout",
-        label: "Wait for Midnight",
+        label: "12:00 AM — Lights Out",
         cls: "btn-crimson",
         onClick: startScene3Blackout
       }
@@ -679,28 +818,29 @@
   function startScene3Blackout() {
     enterGameShell();
     closeModal();
+    clear3DStageLayers();
     state.phase = "scene3";
     state.clockMinutes = 0;
     saveGame();
     updateTopBar("Corridor — Midnight");
-    el.hotspotsLayer.innerHTML = "";
     AUDIO.playBlackout();
-    setSceneVisual("victor_cabin", { sway: true, rain: true, blackout: true, lamp: false, dust: false });
+    S3D.triggerSparks();
+    setSceneVisual("victor_cabin", { sway: true, rain: true, blackout: true, lamp: false });
 
     playDialogueSequence([
       {
         speaker: "Narrator",
-        subtag: "12:00 AM — Blackout!",
-        text: "A sharp electrical snap tears through the car. Every brass lamp dies at once. The train plunges into screaming darkness!"
+        subtag: "12:00 AM — Electrical Blackout!",
+        text: "SNAP! Blue sparks burst from the ceiling conduit. Every brass lamp dies at once, plunging the swaying train into total darkness!"
       },
       {
         speaker: "Narrator",
-        text: "Seconds later, dim emergency bulbs flicker back on. Someone shouts down the corridor: Victor Hale's cabin door stands wide open."
+        text: "Emergency bulbs flicker weakly to life. Down the corridor, Victor Hale's cabin door swings wide open."
       },
       {
         speaker: "Detective",
         portrait: "detective",
-        text: "Victor is gone. A smashed watch glints on the rug beside three quiet drops of blood. You have until 5:30 AM before dawn breaks."
+        text: "Victor is gone. A smashed pocket watch glints on the carpet beside three drops of blood. You have until 5:30 AM to uncover the truth."
       }
     ], function () {
       state.phase = "investigate";
@@ -708,11 +848,58 @@
       state.currentRoom = "victor_cabin";
       saveGame();
       enterRoom("victor_cabin", true);
-    }, "Begin Investigation");
+    }, "Enter Victor's Cabin");
   }
 
-  /* ==================== SCENE 4 & 5: INVESTIGATION ==================== */
-  function enterRoom(roomId, isStart) {
+  /* ==================== SCENE 4 & 5: 3D ROOM EXPLORATION ==================== */
+  function walkToAdjacentCar(targetRoomId, dir) {
+    if (!targetRoomId) return;
+    if (targetRoomId === "luggage_car" && !state.hasLuggageKey) {
+      AUDIO.playError();
+      S3D.shakeCamera(6);
+      showToast("Luggage Car Locked! Conductor Thomas holds Key T.", "warn");
+      return;
+    }
+    AUDIO.playMove();
+    S3D.dollyTransition(dir, function () {
+      enterRoom(targetRoomId, false, true);
+    });
+  }
+
+  function renderCarWalkButtons(room) {
+    var prevId = room.prevCar;
+    var nextId = room.nextCar;
+    if (room.id === "library" && state.secretRoomOpen) {
+      // Secret Door hotspot is already inside Library, keep prev=Dining, next=Victor's Cabin
+    }
+    var hasAny = !!(prevId || nextId);
+    el.carNavOverlay.classList.toggle("hidden", !hasAny);
+
+    if (prevId && DATA.ROOMS[prevId]) {
+      el.btnWalkPrev.classList.remove("hidden");
+      el.btnWalkPrev.textContent = "◀ " + DATA.ROOMS[prevId].shortName;
+      el.btnWalkPrev.onclick = function (e) {
+        e.stopPropagation();
+        walkToAdjacentCar(prevId, -1);
+      };
+    } else {
+      el.btnWalkPrev.classList.add("hidden");
+    }
+
+    if (nextId && DATA.ROOMS[nextId]) {
+      var locked = (nextId === "luggage_car" && !state.hasLuggageKey);
+      el.btnWalkNext.classList.remove("hidden");
+      el.btnWalkNext.textContent = DATA.ROOMS[nextId].shortName + (locked ? " (Locked)" : "") + " ▶";
+      el.btnWalkNext.onclick = function (e) {
+        e.stopPropagation();
+        walkToAdjacentCar(nextId, 1);
+      };
+    } else {
+      el.btnWalkNext.classList.add("hidden");
+    }
+  }
+
+  function enterRoom(roomId, isStart, fromDolly) {
     var room = DATA.ROOMS[roomId];
     if (!room) return;
     if (roomId === "luggage_car" && !state.hasLuggageKey) {
@@ -726,37 +913,95 @@
       return;
     }
 
-    if (!isStart && state.currentRoom !== roomId) {
+    if (!isStart && !fromDolly && state.currentRoom !== roomId) {
       AUDIO.playMove();
     }
     state.phase = "investigate";
     state.currentRoom = roomId;
     saveGame();
     updateTopBar(room.name);
+    clear3DStageLayers();
     setSceneVisual(room.art, {
       sway: true,
       rain: roomId !== "secret_room",
       fog: false,
       lamp: true,
-      dust: true
+      keepCamera: !!fromDolly
     });
-    renderRoomHotspots(room);
+    renderRoomScene3D(room);
+    renderCarWalkButtons(room);
 
     setDialogueLine(
       room.name,
       room.desc,
       null,
-      isStart ? "12:05 AM — Investigation Begins" : "Tap glowing spots (-5 min new search)",
+      isStart ? "12:05 AM — Drag to pan 3D · Tap people or clues" : "3D Room (-5 min new clue · Repeat free)",
       true
     );
     setActions([
-      { id: "btn-quick-map", label: "Open Map", cls: "btn-ghost", onClick: openMapModal },
+      { id: "btn-quick-map", label: "Train Map", cls: "btn-ghost", onClick: openMapModal },
       { id: "btn-quick-hint", label: "Hint", cls: "btn-gold", onClick: openHintModal }
     ]);
   }
 
-  function renderRoomHotspots(room) {
+  function renderRoomScene3D(room) {
+    el.props3dLayer.innerHTML = "";
+    el.actors3dLayer.innerHTML = "";
     el.hotspotsLayer.innerHTML = "";
+    stageCastIds = [];
+
+    // 1. Luggage Car 3D Interactive Velvet Curtain
+    if (room.has3DCurtain) {
+      var curtain = document.createElement("button");
+      curtain.type = "button";
+      if (!state.foundVictor) {
+        curtain.id = "hs_alcove";
+      }
+      curtain.className = "curtain-3d" + (state.foundVictor ? " parted" : "");
+      curtain.setAttribute("aria-label", "Crimson Velvet Curtain");
+      if (!state.foundVictor) {
+        curtain.innerHTML = '<span class="actor-3d-tag"><span class="actor-3d-dot"></span>Pull 3D Curtain</span>';
+        curtain.addEventListener("click", function (e) {
+          e.stopPropagation();
+          curtain.classList.add("parted");
+          discoverVictorInLuggage(room);
+        });
+      }
+      el.props3dLayer.appendChild(curtain);
+    }
+
+    // 2. Real Human 3D Actors standing/sitting in room
+    (room.actors || []).forEach(function (ac) {
+      if (ac.requiresFlag && !state[ac.requiresFlag]) return;
+      stageCastIds.push(ac.suspect);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = ac.id;
+      btn.className = "actor-3d";
+      btn.setAttribute("data-char", ac.suspect);
+      btn.setAttribute("data-x", String(ac.x));
+      var dispName = getSuspectDisplayName(ac.suspect);
+      var shortTag = ac.suspect === "lena" && state.lieBroken.lena
+        ? "Lena Reed"
+        : (ac.suspect === "mira" ? "Dr. Mira Sen" : DATA.SUSPECTS[ac.suspect].name);
+      btn.setAttribute("aria-label", dispName);
+      btn.style.left = ac.x + "%";
+      btn.style.height = (ac.height || 72) + "%";
+      btn.style.transform = "translate3d(-50%, 0, " + (ac.z || 22) + "px)";
+      btn.innerHTML =
+        '<img class="actor-3d-img" src="' + DATA.CHARACTERS[ac.suspect] + '" alt="' + dispName + '" draggable="false">' +
+        '<span class="actor-3d-tag"><span class="actor-3d-dot"></span>' + shortTag + '</span>';
+
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        AUDIO.playClick();
+        S3D.focusAt(ac.x, 48, 56);
+        openInterrogationModal(ac.suspect);
+      });
+      el.actors3dLayer.appendChild(btn);
+    });
+
+    // 3. Spatial 3D Hotspots
     room.hotspots.forEach(function (hs) {
       if (hs.type === "secret_enter" && !state.secretRoomOpen) return;
 
@@ -764,7 +1009,6 @@
       btn.type = "button";
       btn.id = hs.id;
       var cls = "hotspot";
-      if (hs.type === "person" || hs.type === "victor_spot") cls += " person";
       if (hs.type === "secret_enter" || hs.type === "suitcase" || hs.type === "bookshelf") cls += " special";
 
       var isDone = false;
@@ -772,20 +1016,16 @@
       else if (hs.flag && state[hs.flag]) isDone = true;
       else if (hs.type === "suitcase" && state.suitcaseOpened) isDone = true;
       else if (hs.type === "bookshelf" && state.secretRoomOpen) isDone = true;
-      else if (hs.type === "victor_spot" && state.foundVictor) isDone = true;
       else if (!hs.type && state.examined[hs.id]) isDone = true;
       if (isDone) cls += " examined";
 
       btn.className = cls;
       btn.style.left = hs.x + "%";
       btn.style.top = hs.y + "%";
-      var labelText = hs.label;
-      if (hs.suspect === "lena" && state.lieBroken.lena) labelText = "Lena Reed";
-      if (hs.type === "victor_spot" && state.foundVictor) labelText = "Victor Hale";
-      btn.setAttribute("aria-label", labelText);
+      btn.setAttribute("aria-label", hs.label);
       btn.innerHTML =
         '<span class="hotspot-ring"><span class="hotspot-core"></span></span>' +
-        '<span class="hotspot-label">' + labelText + '</span>';
+        '<span class="hotspot-label">' + hs.label + '</span>';
 
       btn.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -795,13 +1035,47 @@
     });
   }
 
-  function handleHotspot(room, hs) {
-    AUDIO.playClick();
-
-    if (hs.type === "person") {
-      openInterrogationModal(hs.suspect);
+  function discoverVictorInLuggage(room) {
+    if (state.foundVictor) {
+      openInterrogationModal("victor");
       return;
     }
+    state.foundVictor = true;
+    AUDIO.playReveal();
+    saveGame();
+    showToast("Victor Hale Found Alive!", "ok");
+    if (advanceClock(5)) return;
+    renderRoomScene3D(room);
+    S3D.focusAt(63, 50, 48);
+
+    playDialogueSequence([
+      {
+        speaker: "Narrator",
+        text: "You sweep back the heavy 3D velvet curtain. Behind the silver food tray stands Victor Hale — alive, sweating, with a freshly bandaged left palm!"
+      },
+      {
+        speaker: "Victor Hale",
+        portrait: "victor",
+        text: "\"Lower your voice! Fine — you found me. Don't look at me like a killer. I never laid a hand on the girl.\""
+      },
+      {
+        speaker: "Detective",
+        portrait: "detective",
+        text: "Victor is alive right here in the Luggage Car! Tap him directly to question him, or summon everyone to the Dining Room."
+      }
+    ], function () {
+      S3D.resetCamera();
+      setDialogueLine("Luggage Car", "Victor Hale stands exposed beside his trunks. Tap him to interrogate him, or start the confrontation.", "victor", null, true);
+      setActions([
+        { id: "btn-talk-victor", label: "Question Victor", cls: "btn-gold", onClick: function () { openInterrogationModal("victor"); } },
+        { id: "btn-goto-board", label: "Confrontation", cls: "btn-crimson", onClick: startConfrontation }
+      ]);
+    }, "Continue");
+  }
+
+  function handleHotspot(room, hs) {
+    AUDIO.playClick();
+    S3D.focusAt(hs.x, hs.y, 44);
 
     if (hs.type === "bookshelf") {
       openBookshelfModal();
@@ -809,7 +1083,7 @@
     }
 
     if (hs.type === "secret_enter") {
-      enterRoom("secret_room", false);
+      walkToAdjacentCar("secret_room", 1);
       return;
     }
 
@@ -818,48 +1092,11 @@
       return;
     }
 
-    if (hs.type === "victor_spot") {
-      if (!state.foundVictor) {
-        state.foundVictor = true;
-        AUDIO.playReveal();
-        saveGame();
-        showToast("Victor Hale Found Alive!", "ok");
-        if (advanceClock(5)) return;
-        renderRoomHotspots(room);
-        playDialogueSequence([
-          {
-            speaker: "Narrator",
-            text: "You yank back the crimson velvet curtain. Behind the silver food tray crouches Victor Hale — alive, sweating, with a freshly bandaged left palm."
-          },
-          {
-            speaker: "Victor Hale",
-            portrait: "victor",
-            text: "\"Turn off that lamp! Fine — you found me. Don't look at me like a killer. I didn't touch the girl.\""
-          },
-          {
-            speaker: "Detective",
-            portrait: "detective",
-            text: "Victor is alive! Question him right here or through People anytime, then open the Board when ready."
-          }
-        ], function () {
-          setDialogueLine("Luggage Car", "Victor Hale sits trapped beside the trunks. Tap him to question him, or begin the confrontation.", "victor", null, true);
-          setActions([
-            { id: "btn-talk-victor", label: "Question Victor", cls: "btn-gold", onClick: function () { openInterrogationModal("victor"); } },
-            { id: "btn-goto-board", label: "Confrontation", cls: "btn-crimson", onClick: startConfrontation }
-          ]);
-        }, "Continue");
-      } else {
-        openInterrogationModal("victor");
-      }
-      return;
-    }
-
     var firstTime = !state.examined[hs.id];
     state.examined[hs.id] = true;
 
-    var gotNewEv = false;
     if (hs.evidence && !hasEvidence(hs.evidence)) {
-      gotNewEv = addEvidence(hs.evidence);
+      addEvidence(hs.evidence);
       if (hs.evidence === "ev_4" || hs.evidence === "ev_5" || hs.evidence === "ev_12" || hs.evidence === "ev_13") {
         AUDIO.playPaper();
       }
@@ -869,7 +1106,7 @@
       state[hs.flag] = true;
       AUDIO.playClue();
       if (hs.flag === "foundBookshelfNote") {
-        showToast("Note Found: Third Red Book in Library!", "ok");
+        showToast("Clue Found: Pull 3rd Red Book in Library!", "ok");
       } else if (hs.flag === "foundPen") {
         AUDIO.playTension();
         showToast("Found your own lost brass pen (J.W.)", "ok");
@@ -879,7 +1116,7 @@
     var speaker = hs.evidence && DATA.EVIDENCE[hs.evidence]
       ? DATA.EVIDENCE[hs.evidence].title
       : hs.label;
-    var subtag = firstTime ? "New clue (-5 min)" : "Re-reading (free)";
+    var subtag = firstTime ? "New search (-5 min)" : "Re-reading (free)";
 
     if (firstTime) {
       if (advanceClock(5)) return;
@@ -887,23 +1124,44 @@
       saveGame();
     }
 
-    renderRoomHotspots(room);
+    renderRoomScene3D(room);
     setDialogueLine(speaker, hs.text, hs.flag === "foundPen" ? "detective" : null, subtag);
 
     var actions = [];
+    if (hs.evidence) {
+      actions.push({
+        id: "btn-inspect-3d",
+        label: hs.evidence === "ev_3" ? "Flip Photo in 3D" : "Inspect in 3D",
+        cls: "btn-gold",
+        onClick: function () { open3DClueModal(hs.evidence); }
+      });
+    }
+    if ((hs.evidence === "ev_4" || hs.evidence === "ev_5") && hasEvidence("ev_4") && hasEvidence("ev_5")) {
+      actions.push({
+        id: "btn-join-3d-note",
+        label: "Join Torn Halves (3D)",
+        cls: "btn-crimson",
+        onClick: openTornNote3DModal
+      });
+    }
     if (hs.flag === "foundBookshelfNote" && !state.secretRoomOpen) {
-      actions.push({ id: "btn-go-lib", label: "Go to Library", cls: "btn-gold", onClick: function () { enterRoom("library", false); } });
+      actions.push({
+        id: "btn-go-lib",
+        label: "Go to Library",
+        cls: "btn-gold",
+        onClick: function () { enterRoom("library", false); }
+      });
     }
-    if (gotNewEv) {
-      actions.push({ id: "btn-open-ev", label: "View Evidence", cls: "btn-ghost", onClick: openEvidenceModal });
-    }
-    if (actions.length === 0) {
-      actions.push({ id: "btn-open-map2", label: "Map", cls: "btn-ghost", onClick: openMapModal });
-    }
+    actions.push({
+      id: "btn-open-map2",
+      label: "Train Map",
+      cls: "btn-ghost",
+      onClick: openMapModal
+    });
     setActions(actions);
   }
 
-  /* ==================== MODALS ==================== */
+  /* ==================== MODALS & 3D PROP INSPECTORS ==================== */
   function openModal(title, bodyHtmlOrFn, modalName) {
     activeModal = modalName || "generic";
     el.modalTitle.textContent = title;
@@ -921,6 +1179,46 @@
     presentMode = false;
     el.modalOverlay.classList.add("hidden");
     el.modalBody.innerHTML = "";
+    if (state.phase === "investigate") {
+      S3D.resetCamera();
+    }
+  }
+
+  function open3DClueModal(evId) {
+    var ev = DATA.EVIDENCE[evId];
+    if (!ev) return;
+    openModal("3D Clue Inspector", function (body) {
+      S3D.build3DClueViewer(body, ev, {
+        iconSvg: DATA.EV_ICONS[ev.icon] || "",
+        audio: AUDIO
+      });
+      if ((evId === "ev_4" || evId === "ev_5") && hasEvidence("ev_4") && hasEvidence("ev_5")) {
+        var jb = document.createElement("button");
+        jb.type = "button";
+        jb.className = "btn btn-crimson btn-block";
+        jb.textContent = "Assemble Both Torn Halves in 3D";
+        jb.addEventListener("click", function () {
+          AUDIO.playClick();
+          openTornNote3DModal();
+        });
+        body.appendChild(jb);
+      }
+    }, "clue-3d");
+  }
+
+  function openTornNote3DModal() {
+    openModal("3D Torn Note Assembly", function (body) {
+      S3D.build3DTornNoteWidget(body, {
+        alreadyJoined: !!state.note3DJoined,
+        audio: AUDIO,
+        onJoin: function () {
+          state.note3DJoined = true;
+          unlockDeduction("ded_note");
+          saveGame();
+        },
+        onDone: closeModal
+      });
+    }, "torn-note-3d");
   }
 
   /* ---------- TRAIN DIAGRAM MAP MODAL ---------- */
@@ -928,13 +1226,13 @@
     var r = DATA.ROOMS[roomId];
     if (!r) return 0;
     var left = 0;
+    if (roomId === "luggage_car" && !state.foundVictor) left++;
     r.hotspots.forEach(function (hs) {
-      if (hs.type === "person" || hs.type === "secret_enter") return;
+      if (hs.type === "secret_enter") return;
       if (hs.evidence && !hasEvidence(hs.evidence)) left++;
       else if (hs.flag && !state[hs.flag]) left++;
       else if (hs.type === "bookshelf" && !state.secretRoomOpen) left++;
       else if (hs.type === "suitcase" && !state.suitcaseOpened) left++;
-      else if (hs.type === "victor_spot" && !state.foundVictor) left++;
     });
     return left;
   }
@@ -944,7 +1242,7 @@
     openModal("Midnight Express Map", function (body) {
       var intro = document.createElement("p");
       intro.className = "modal-intro";
-      intro.textContent = "Front to rear cars. Clues found: " + collectedNumberedCount() + "/13" + (state.suitcaseOpened ? " + Crack Report." : ".");
+      intro.textContent = "Tap any car to walk there. Clues found: " + collectedNumberedCount() + "/13" + (state.suitcaseOpened ? " + Crack Report." : ".");
       body.appendChild(intro);
 
       var track = document.createElement("div");
@@ -976,7 +1274,7 @@
           '<p class="item-card-meta">' + statusText + '</p>' +
           '</div>' +
           '<span class="status-pill ' + (isLocked ? "warn" : (rem === 0 ? "ok" : "")) + '">' +
-          (isLocked ? "Locked" : (rem === 0 ? "Clear" : "Go")) +
+          (isLocked ? "Locked" : (rem === 0 ? "Clear" : "Walk")) +
           '</span>';
 
         card.addEventListener("click", function () {
@@ -1015,7 +1313,7 @@
   function openEvidenceModal() {
     openModal("Evidence (" + state.evidence.length + ")", function (body) {
       if (state.evidence.length === 0) {
-        body.innerHTML = '<p class="modal-intro">No evidence collected yet. Tap glowing hotspots inside the train cars to gather clues.</p>';
+        body.innerHTML = '<p class="modal-intro">No evidence collected yet. Tap glowing clues inside the 3D train cars.</p>';
         return;
       }
 
@@ -1043,7 +1341,7 @@
 
       var clbl = document.createElement("div");
       clbl.className = "section-label";
-      clbl.textContent = "Collected Clues (Re-reading is free)";
+      clbl.textContent = "Collected Clues (Tap any clue to inspect in 3D)";
       body.appendChild(clbl);
 
       var list = document.createElement("div");
@@ -1051,15 +1349,21 @@
       getSortedEvidenceIds().forEach(function (evId) {
         var ev = DATA.EVIDENCE[evId];
         if (!ev) return;
-        var card = document.createElement("div");
+        var card = document.createElement("button");
+        card.type = "button";
+        card.id = "ev-bag-" + evId;
         card.className = "item-card";
         card.innerHTML =
           '<div class="item-card-icon">' + (DATA.EV_ICONS[ev.icon] || "") + '</div>' +
           '<div class="item-card-body">' +
           '<p class="item-card-title">' + ev.title + '</p>' +
           '<p class="item-card-desc">' + ev.desc + '</p>' +
-          '<p class="item-card-meta">Found: ' + ev.location + '</p>' +
+          '<p class="item-card-meta">Found: ' + ev.location + ' &middot; Tap for 3D View</p>' +
           '</div>';
+        card.addEventListener("click", function () {
+          AUDIO.playClick();
+          open3DClueModal(evId);
+        });
         list.appendChild(card);
       });
       body.appendChild(list);
@@ -1076,7 +1380,7 @@
           notes.innerHTML += '<div class="item-card"><div class="item-card-body"><p class="item-card-title">Blueprint Note</p><p class="item-card-desc">Behind the Library shelf. Pull the THIRD RED BOOK.</p></div></div>';
         }
         if (state.hasLuggageKey) {
-          notes.innerHTML += '<div class="item-card"><div class="item-card-body"><p class="item-card-title">Luggage Car Key (Key T)</p><p class="item-card-desc">Brass key given up by Conductor Thomas Grey. Opens the rear Luggage Car.</p></div></div>';
+          notes.innerHTML += '<div class="item-card"><div class="item-card-body"><p class="item-card-title">Luggage Car Key (Key T)</p><p class="item-card-desc">Brass key surrendered by Conductor Thomas Grey. Opens the rear Luggage Car.</p></div></div>';
         }
         if (state.foundPen) {
           notes.innerHTML += '<div class="item-card"><div class="item-card-body"><p class="item-card-title">Lost Brass Pen (J.W.)</p><p class="item-card-desc">Your own fountain pen lost twelve years ago, resting inside the secret room.</p></div></div>';
@@ -1086,7 +1390,7 @@
     }, "evidence");
   }
 
-  /* ---------- PEOPLE MODAL ---------- */
+  /* ---------- PEOPLE MODAL (REAL HUMAN PORTRAITS) ---------- */
   function openPeopleModal() {
     if (state.phase !== "investigate") return;
     openModal("Passengers & Crew", function (body) {
@@ -1114,9 +1418,9 @@
           badgeCls = state.lieBroken[id] ? "ok" : (state.defensive[id] ? "warn" : "");
         }
 
-        var roomName = isHiddenVictor ? "Whereabouts unknown" : DATA.ROOMS[s.room].shortName;
+        var roomName = isHiddenVictor ? "Whereabouts unknown" : DATA.ROOMS[s.room].name;
         btn.innerHTML =
-          '<div class="item-card-icon">' + (DATA.PORTRAITS[s.portrait] || "") + '</div>' +
+          '<div class="item-card-icon">' + DATA.renderAvatar(s.portrait, s.name) + '</div>' +
           '<div class="item-card-body">' +
           '<p class="item-card-title">' + getSuspectDisplayName(id) + '</p>' +
           '<p class="item-card-meta">' + s.role + " &middot; " + roomName + '</p>' +
@@ -1126,7 +1430,7 @@
         btn.addEventListener("click", function () {
           AUDIO.playClick();
           if (isHiddenVictor) {
-            showToast("Victor is still missing. Check the Luggage Car!", "warn");
+            showToast("Victor is still missing. Unlock the Luggage Car!", "warn");
             return;
           }
           openInterrogationModal(id);
@@ -1138,7 +1442,7 @@
     }, "people");
   }
 
-  /* ---------- INTERROGATION MODAL ---------- */
+  /* ---------- LIVE FACE-TO-FACE INTERROGATION STAGE ---------- */
   function openInterrogationModal(suspectId) {
     activeSuspectId = suspectId;
     presentMode = false;
@@ -1151,9 +1455,15 @@
     var s = DATA.SUSPECTS[activeSuspectId];
     if (!s) return;
 
+    var isBroken = activeSuspectId === "thomas"
+      ? state.thomasStage >= 2
+      : !!state.lieBroken[activeSuspectId];
+    var isDef = !!state.defensive[activeSuspectId] && !isBroken;
+
     openModal(getSuspectDisplayName(activeSuspectId), function (body) {
-      var banner = document.createElement("div");
-      banner.className = "suspect-banner";
+      var stage = document.createElement("div");
+      stage.className = "interrogate-stage" + (isBroken ? " broken" : (isDef ? " defensive" : ""));
+
       var statusText = "";
       if (activeSuspectId === "thomas") {
         statusText = state.thomasStage >= 2
@@ -1162,33 +1472,26 @@
       } else if (activeSuspectId === "victor") {
         statusText = "Found hiding in Luggage Car";
       } else {
-        statusText = state.lieBroken[activeSuspectId]
+        statusText = isBroken
           ? "Truth revealed"
-          : (state.defensive[activeSuspectId] ? "Defensive (wrong clue shown)" : "Watching you closely");
+          : (isDef ? "Defensive (wrong clue shown)" : "Face-to-face interrogation");
       }
-      banner.innerHTML =
-        '<div class="suspect-banner-portrait">' + (DATA.PORTRAITS[s.portrait] || "") + '</div>' +
-        '<div class="item-card-body">' +
-        '<p class="item-card-title">' + getSuspectDisplayName(activeSuspectId) + '</p>' +
-        '<p class="item-card-meta">' + s.role + " &middot; " + statusText + '</p>' +
-        '</div>';
-      body.appendChild(banner);
 
-      if (activeSuspectReply) {
-        var reply = document.createElement("div");
-        reply.className = "suspect-reply";
-        reply.id = "interrogation-reply";
-        reply.textContent = activeSuspectReply;
-        body.appendChild(reply);
-        if (activeSuspectReplyTag) {
-          var rt = document.createElement("p");
-          rt.className = "item-card-meta";
-          rt.style.marginTop = "-8px";
-          rt.style.marginBottom = "12px";
-          rt.textContent = activeSuspectReplyTag;
-          body.appendChild(rt);
-        }
-      }
+      var speechHtml = activeSuspectReply
+        ? '<div class="suspect-reply" id="interrogation-reply">' + activeSuspectReply + '</div>' +
+          (activeSuspectReplyTag ? '<p class="item-card-meta">' + activeSuspectReplyTag + '</p>' : '')
+        : '<div class="suspect-reply">"Yes, Detective? Ask what you came to ask."</div>';
+
+      stage.innerHTML =
+        '<div class="interrogate-actor-fig">' +
+          '<img src="' + DATA.CHARACTERS[s.portrait] + '" alt="' + getSuspectDisplayName(activeSuspectId) + '" draggable="false">' +
+        '</div>' +
+        '<div class="interrogate-speech-col">' +
+          '<p class="item-card-title">' + getSuspectDisplayName(activeSuspectId) + '</p>' +
+          '<p class="item-card-meta">' + s.role + ' &middot; ' + statusText + '</p>' +
+          speechHtml +
+        '</div>';
+      body.appendChild(stage);
 
       if (presentMode) {
         var backBtn = document.createElement("button");
@@ -1205,14 +1508,11 @@
 
         var pIntro = document.createElement("p");
         pIntro.className = "modal-intro";
-        pIntro.textContent = "Choose a piece of evidence to confront " + getSuspectDisplayName(activeSuspectId) + ". Wrong proof costs 15 minutes.";
+        pIntro.textContent = "Present proof to break " + getSuspectDisplayName(activeSuspectId) + "'s lie. Wrong proof costs 15 minutes.";
         body.appendChild(pIntro);
 
         if (state.evidence.length === 0) {
-          var empty = document.createElement("p");
-          empty.className = "modal-intro";
-          empty.textContent = "You have no evidence yet. Search the train cars first.";
-          body.appendChild(empty);
+          body.innerHTML += '<p class="modal-intro">You have no evidence yet. Search the 3D train cars first.</p>';
           return;
         }
 
@@ -1228,7 +1528,7 @@
             '<div class="item-card-icon">' + (DATA.EV_ICONS[ev.icon] || "") + '</div>' +
             '<div class="item-card-body">' +
             '<p class="item-card-title">' + ev.title + '</p>' +
-            '<p class="item-card-meta">Tap to present</p>' +
+            '<p class="item-card-meta">Tap to confront</p>' +
             '</div>';
           b.addEventListener("click", function () {
             handlePresentEvidence(activeSuspectId, evId);
@@ -1337,13 +1637,15 @@
         checkAutoDeductions();
         showToast("Luggage Car Key (Key T) Obtained!", "ok");
         activeSuspectReply = s.lieStage2Reply;
-        activeSuspectReplyTag = "Key T added! Head to the Luggage Car.";
+        activeSuspectReplyTag = "Key T added! Walk to the Luggage Car.";
         saveGame();
+        renderCarWalkButtons(DATA.ROOMS[state.currentRoom]);
         renderInterrogationModal();
         return;
       }
       if (state.thomasStage === 0 && evId === "ev_9") {
         AUDIO.playError();
+        S3D.shakeCamera(7);
         state.defensive[suspectId] = true;
         state.wrongEvidenceCount++;
         activeSuspectReply = "\"The log shows Key T, yes — anyone could copy a number. Prove I was even in the staff room first!\" (-15 min)";
@@ -1360,12 +1662,13 @@
       activeSuspectReply = s.lieBrokenReply;
       activeSuspectReplyTag = s.lieBrokenTitle;
       saveGame();
-      renderRoomHotspots(DATA.ROOMS[state.currentRoom]);
+      renderRoomScene3D(DATA.ROOMS[state.currentRoom]);
       renderInterrogationModal();
       return;
     }
 
     AUDIO.playError();
+    S3D.shakeCamera(8);
     state.defensive[suspectId] = true;
     state.wrongEvidenceCount++;
     activeSuspectReply = s.defensiveLine;
@@ -1375,184 +1678,109 @@
     renderInterrogationModal();
   }
 
-  /* ---------- BOOKSHELF MINI-PUZZLE ---------- */
+  /* ---------- 3D LIBRARY BOOKSHELF PUZZLE ---------- */
   function openBookshelfModal() {
     if (state.secretRoomOpen) {
       enterRoom("secret_room", false);
       return;
     }
-    openModal("Library — Five Red Books", function (body) {
-      var intro = document.createElement("p");
-      intro.className = "modal-intro";
-      intro.textContent = state.foundBookshelfNote
-        ? "Remember the blueprint note: pull the THIRD red book."
-        : "Five crimson leather books sit tightly locked on the eye-level shelf. Which one feels loose?";
-      body.appendChild(intro);
-
-      var row = document.createElement("div");
-      row.className = "books-row";
-      [1, 2, 3, 4, 5].forEach(function (num) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.id = "book-spine-" + num;
-        b.className = "book-btn";
-        b.innerHTML = '<span class="book-band"></span><span>' + num + '</span><span class="book-band"></span>';
-        b.addEventListener("click", function () {
-          if (num === 3) {
-            state.secretRoomOpen = true;
-            AUDIO.playUnlock();
-            showToast("Secret Room Unlocked!", "ok");
-            saveGame();
-            closeModal();
-            enterRoom("secret_room", false);
-          } else {
-            AUDIO.playError();
-            showToast("Book " + num + " doesn't budge.", "warn");
-          }
-        });
-        row.appendChild(b);
+    openModal("3D Library Shelf — Five Red Volumes", function (body) {
+      S3D.build3DBookshelfWidget(body, {
+        hasClue: state.foundBookshelfNote,
+        audio: AUDIO,
+        onUnlock: function () {
+          state.secretRoomOpen = true;
+          showToast("Secret Room Unlocked!", "ok");
+          saveGame();
+          closeModal();
+          enterRoom("secret_room", false);
+        }
       });
-      body.appendChild(row);
     }, "bookshelf");
   }
 
-  /* ---------- SUITCASE 4-DIGIT KEYPAD ---------- */
+  /* ---------- 3D SUITCASE COMBINATION CYLINDER PUZZLE ---------- */
   function openSuitcaseModal() {
     if (state.suitcaseOpened) {
-      openModal("Unlocked Suitcase", function (body) {
+      openModal("Unlocked Iron Suitcase", function (body) {
         body.innerHTML =
-          '<p class="modal-intro">The iron suitcase lies open. You already recovered the Original Harrow Bridge Crack Report (code 0317).</p>' +
+          '<p class="modal-intro">The 3D iron suitcase stands open. You already recovered the Original Harrow Bridge Crack Report (0317).</p>' +
           '<div class="letter-card"><strong>Harrow Bridge Inspection — 3 March</strong><br>Severe cracks discovered in Center Pier 2. Immediate shutdown required.<br><br><em>Stamped: RECEIVED — VICTOR HALE.</em></div>';
       }, "suitcase");
       return;
     }
 
-    keypadDigits = "";
-    openModal("Locked Iron Suitcase", function (body) {
-      var intro = document.createElement("p");
-      intro.className = "modal-intro";
-      intro.textContent = "A brass combination lock asks for 4 digits. Think of the accident date (Month then Day — check the old photo and newspaper).";
-      body.appendChild(intro);
-
-      var disp = document.createElement("div");
-      disp.id = "keypad-display";
-      disp.className = "keypad-display";
-      disp.textContent = "----";
-      body.appendChild(disp);
-
-      var statusMsg = document.createElement("p");
-      statusMsg.id = "keypad-msg";
-      statusMsg.className = "modal-intro";
-      statusMsg.style.textAlign = "center";
-      statusMsg.style.minHeight = "24px";
-      body.appendChild(statusMsg);
-
-      function syncDisplay() {
-        disp.textContent = keypadDigits + "----".slice(keypadDigits.length);
-      }
-
-      var grid = document.createElement("div");
-      grid.className = "keypad-grid";
-      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "OK"].forEach(function (k) {
-        var kb = document.createElement("button");
-        kb.type = "button";
-        kb.id = "key-" + k;
-        kb.className = "keypad-key" + (k === "OK" ? " confirm" : "");
-        kb.textContent = k;
-        kb.addEventListener("click", function () {
-          AUDIO.playClick();
-          if (k === "CLR") {
-            keypadDigits = "";
-            statusMsg.textContent = "";
-            syncDisplay();
-          } else if (k === "OK") {
-            if (keypadDigits === "0317") {
-              state.suitcaseOpened = true;
-              AUDIO.playUnlock();
-              addEvidence("ev_14", true);
-              checkAutoDeductions();
-              showToast("Suitcase Unlocked! Crack Report Recovered!", "ok");
-              saveGame();
-              closeModal();
-              renderRoomHotspots(DATA.ROOMS.secret_room);
-              setDialogueLine(
-                "Original Crack Report Recovered!",
-                "Inside the iron suitcase sits the stamped engineering warning dated two weeks BEFORE the crash. Victor Hale signed 'RECEIVED' right across the cover. Daniel Reed was innocent!",
-                "detective",
-                "Code 0317 — True Ending Proof Secured"
-              );
-              setActions([
-                { id: "btn-ev-after-case", label: "Read Report", cls: "btn-gold", onClick: openEvidenceModal },
-                { id: "btn-board-after-case", label: "Go to Board", cls: "btn-crimson", onClick: startConfrontation }
-              ]);
-            } else if (keypadDigits === "1703") {
-              AUDIO.playError();
-              statusMsg.textContent = "Almost! Try Month first, then Day (MM DD).";
-              keypadDigits = "";
-              syncDisplay();
-            } else {
-              AUDIO.playError();
-              statusMsg.textContent = "Wrong code. Check the Harrow Bridge date.";
-              keypadDigits = "";
-              syncDisplay();
-            }
-          } else if (keypadDigits.length < 4) {
-            keypadDigits += k;
-            statusMsg.textContent = "";
-            syncDisplay();
-          }
-        });
-        grid.appendChild(kb);
+    openModal("3D Iron Suitcase Lock", function (body) {
+      S3D.build3DSuitcaseWidget(body, {
+        audio: AUDIO,
+        onUnlock: function () {
+          state.suitcaseOpened = true;
+          addEvidence("ev_14", true);
+          checkAutoDeductions();
+          showToast("Suitcase Unlocked! Crack Report Recovered!", "ok");
+          saveGame();
+          closeModal();
+          renderRoomScene3D(DATA.ROOMS.secret_room);
+          setDialogueLine(
+            "Original Crack Report Recovered!",
+            "Inside the iron suitcase lies the stamped engineering report dated two weeks BEFORE the crash. Victor Hale signed 'RECEIVED' right across the cover. Daniel Reed was innocent!",
+            "detective",
+            "Code 0317 — True Ending Proof Secured"
+          );
+          setActions([
+            { id: "btn-ev-after-case", label: "Inspect in 3D", cls: "btn-gold", onClick: function () { open3DClueModal("ev_14"); } },
+            { id: "btn-board-after-case", label: "Go to Board", cls: "btn-crimson", onClick: startConfrontation }
+          ]);
+        }
       });
-      body.appendChild(grid);
     }, "suitcase");
   }
 
   /* ---------- HINT ENGINE ---------- */
   function getSmartHint() {
     if (!hasEvidence("ev_1") || !hasEvidence("ev_2") || !hasEvidence("ev_3") || !hasEvidence("ev_4")) {
-      return "Start right here in Victor's Cabin. Search the watch, blood drops, old photo, and torn note on the desk.";
+      return "Start right here in Victor's Cabin. Search the watch, blood drops, old photo (flip it in 3D!), and torn note on the desk.";
     }
     if (!hasEvidence("ev_5") || !hasEvidence("ev_6")) {
-      return "The torn note in Victor's cabin is missing its second half. Check the Kitchen stove grate and the cook's list.";
+      return "The torn note in Victor's cabin is missing its second half. Walk to the Kitchen and check the coal stove grate and cook's list.";
     }
     if (!hasEvidence("ev_8") || !hasEvidence("ev_9")) {
-      return "How did the lights die at midnight? Check the Staff Room's fuse box, first-aid kit, and key log.";
+      return "How did the lights die at midnight? Walk to the Staff Room and check the fuse box, first-aid kit, and key log.";
     }
     if (state.thomasStage === 0) {
-      return "Thomas Grey claims he never left the dining room. Confront him with the evidence caught on the fuse box hinge.";
+      return "Thomas Grey in the Dining Room claims he never left. Confront him with the glove caught on the fuse box hinge.";
     }
     if (state.thomasStage === 1) {
       return "Thomas admitted checking the fuse box — now prove he unlocked the Luggage Car at 12:03 AM using the Key Log.";
     }
     if (state.hasLuggageKey && !state.foundVictor) {
-      return "You hold Key T! Open the Map, enter the Luggage Car, and check behind the crimson curtain.";
+      return "You hold Key T! Walk back to the Luggage Car and pull open the 3D crimson velvet curtain.";
     }
     if (!hasEvidence("ev_11") || !hasEvidence("ev_12")) {
       return "Visit the Passenger Cabins (Cabin 2 and Cabin 3) to uncover who Clara Moss really is and what Dr. Sen is hiding.";
     }
     if (!state.lieBroken.lena) {
-      return "Confront Clara Moss in the Observation Lounge using the ID card from Cabin 2.";
+      return "Tap Clara Moss directly in the Observation Lounge and present the ID card from Cabin 2.";
     }
     if (!state.lieBroken.mira) {
-      return "Confront Dr. Mira Sen in the Dining Room with her unsent confession letter.";
+      return "Tap Dr. Mira Sen in the Dining Room and confront her with her unsent confession letter.";
     }
     if (!state.foundBookshelfNote && !state.secretRoomOpen) {
-      return "Look carefully at the framed train blueprint in the Observation Lounge — there's a pencil note hidden on it.";
+      return "Inspect the framed blue train blueprint on the left wall of the Observation Lounge.";
     }
     if (!state.secretRoomOpen) {
-      return "Go to the Library and pull the third red book on the shelf.";
+      return "Go to the Library and pull the 3rd red book (Volume III) on the 3D shelf.";
     }
     if (!hasEvidence("ev_10") || !hasEvidence("ev_13")) {
-      return "Search every spot inside the Secret Room — the newspapers, the old files, and the brass pen in the inkwell.";
+      return "Search every spot inside the Secret Room — newspapers, old files, and the brass pen in the inkwell.";
     }
     if (!state.lieBroken.arthur) {
-      return "Confront Arthur Cole in the Observation Lounge using the 17 March newspaper from the Secret Room.";
+      return "Tap Arthur Cole in the Observation Lounge and present the 17 March newspaper from the Secret Room.";
     }
     if (!state.suitcaseOpened) {
-      return "Open the locked iron suitcase in the Secret Room. Use the Harrow Bridge crash date as Month-Day (4 digits).";
+      return "Spin the 4 brass 3D wheels on the Secret Room suitcase to the Harrow Bridge crash date: Month (03) then Day (17).";
     }
-    return "You have everything needed for the full truth! Tap Board and begin the Dining Room Confrontation.";
+    return "You have every clue for the True Ending! Tap Board and begin the Dining Room Confrontation.";
   }
 
   function openHintModal() {
@@ -1565,7 +1793,7 @@
     }, "hint");
   }
 
-  /* ---------- BOARD PREVIEW & SCENE 6 CONFRONTATION ---------- */
+  /* ---------- SCENE 6: LIVE FULL-CAST CONFRONTATION ---------- */
   function openBoardEntryModal() {
     if (state.phase === "board") {
       renderBoardUI();
@@ -1581,7 +1809,7 @@
 
       var note = document.createElement("p");
       note.className = "modal-intro";
-      note.textContent = "When you gather everyone in the Dining Room, you cannot return to search rooms. Ready to make your accusation?";
+      note.textContent = "Summoning everyone to the Dining Room begins the final confrontation. Ready to make your accusation?";
       body.appendChild(note);
 
       var go = document.createElement("button");
@@ -1598,45 +1826,59 @@
     }, "board-entry");
   }
 
+  function renderConfrontationCast() {
+    var cast = [
+      { charId: "mira", x: 14, height: 66, z: 20, label: "Dr. Sen", showTag: false },
+      { charId: "arthur", x: 32, height: 70, z: 24, label: "Arthur", showTag: false },
+      { charId: "thomas", x: 68, height: 74, z: 18, label: "Thomas", showTag: false },
+      { charId: "lena", x: 86, height: 66, z: 22, label: "Lena", showTag: false }
+    ];
+    if (state.foundVictor) {
+      cast.splice(2, 0, { charId: "victor", x: 50, height: 74, z: 34, label: "Victor", showTag: false });
+    }
+    renderEnsembleCast(cast, null);
+  }
+
   function startConfrontation() {
     closeModal();
+    clear3DStageLayers();
     state.phase = "confrontation";
     state.solvedClockMinutes = state.clockMinutes;
     saveGame();
     updateTopBar("Dining Room Confrontation");
-    el.hotspotsLayer.innerHTML = "";
-    setSceneVisual("dining_room", { sway: true, rain: true, fog: false, lamp: true, dust: true });
+    setSceneVisual("dining_room", { sway: true, rain: true, fog: false, lamp: true });
+    renderConfrontationCast();
 
     var lines = [
       {
         speaker: "Narrator",
         subtag: "Scene 6 — All Suspects Gathered",
-        text: "You summon everyone into the dining room. Outside, thunder rolls down the wet tracks. Inside, every face watches your hands."
+        text: "Thunder rolls down the wet iron tracks. Every passenger stands silent before you under the swaying brass lamps."
       },
       {
         speaker: "Detective",
         portrait: "detective",
-        text: "Nobody leaves this car until we name what really happened at midnight — and why we were all called back to Harrow Bridge."
+        text: "Nobody leaves this car until we name what really happened at midnight — and what happened twelve years ago at Harrow Bridge."
       }
     ];
     if (state.foundVictor) {
       lines.push({
         speaker: "Victor Hale",
         portrait: "victor",
-        text: "Victor stands near the doorway with his bandaged palm clenched. \"Say whatever you want. Prove it.\""
+        text: "Victor steps forward with his bandaged palm clenched. \"Say whatever you want, Detective. Prove it.\""
       });
     } else {
       lines.push({
         speaker: "Thomas Grey",
         portrait: "thomas",
-        text: "Thomas stands silently near the back door, jaw tight as wire."
+        text: "Thomas stands rigid by the aisle, white-gloved hands folded behind his back."
       });
     }
     if (state.lieBroken.lena) {
       lines.push({
         speaker: "Lena Reed",
         portrait: "lena",
-        text: "Lena looks straight at you. \"Please, Detective. Tell the truth this time.\""
+        text: "Lena looks straight into your eyes. \"Please, Detective. Tell the truth this time.\""
       });
     }
 
@@ -1645,9 +1887,10 @@
     }, "Open Investigation Board");
   }
 
-  /* ---------- SCENE 7: INVESTIGATION BOARD ---------- */
+  /* ---------- SCENE 7: 3D RED-STRING CORKBOARD ---------- */
   function startBoard(fromDawn) {
     closeModal();
+    clear3DStageLayers();
     state.phase = "board";
     state.forcedDawn = !!fromDawn;
     if (state.solvedClockMinutes === null) {
@@ -1655,13 +1898,12 @@
     }
     saveGame();
     updateTopBar("Investigation Board");
-    el.hotspotsLayer.innerHTML = "";
-    setSceneVisual("secret_room", { sway: true, rain: false, fog: false, lamp: true, dust: true });
+    setSceneVisual("secret_room", { sway: true, rain: false, fog: false, lamp: true });
     setDialogueLine(
       "Investigation Board",
       fromDawn
-        ? "5:30 AM — Dawn breaks over the tracks. You must make your final accusation now."
-        : "Connect the truth: pick WHO staged it, their MOTIVE, HOW they did it, and up to 3 proofs.",
+        ? "5:30 AM — Dawn breaks over the tracks. Pin your final accusation to the board now."
+        : "Pin the culprit, motive, method, and 3 proofs onto the red-string board.",
       "detective",
       "Final Accusation",
       true
@@ -1672,9 +1914,49 @@
     renderBoardUI();
   }
 
+  function buildCorkboardPreview() {
+    var whoId = state.board.who;
+    var whoLabel = whoId ? DATA.SUSPECTS[whoId].name.split(" ")[0] : "Who?";
+    var motObj = DATA.BOARD.motiveOptions.filter(function (o) { return o.id === state.board.motive; })[0];
+    var howObj = DATA.BOARD.howOptions.filter(function (o) { return o.id === state.board.how; })[0];
+    var proofs = state.board.proofs;
+
+    var nodes = [
+      { x: 18, y: 48, active: !!whoId, html: (whoId ? '<div class="cork-suspect-photo">' + DATA.renderAvatar(whoId, whoLabel) + '</div>' : '') + whoLabel },
+      { x: 48, y: 27, active: !!motObj, html: motObj ? "Motive ✓" : "Motive?" },
+      { x: 48, y: 74, active: !!howObj, html: howObj ? "Method ✓" : "Method?" },
+      { x: 82, y: 24, active: !!proofs[0], html: proofs[0] ? DATA.EVIDENCE[proofs[0]].short : "Proof 1" },
+      { x: 82, y: 52, active: !!proofs[1], html: proofs[1] ? DATA.EVIDENCE[proofs[1]].short : "Proof 2" },
+      { x: 82, y: 80, active: !!proofs[2], html: proofs[2] ? DATA.EVIDENCE[proofs[2]].short : "Proof 3" }
+    ];
+
+    var linesSvg = "";
+    if (nodes[0].active && nodes[1].active) {
+      linesSvg += '<line x1="18%" y1="48%" x2="48%" y2="27%" stroke="#d12a3a" stroke-width="2.2"/>';
+    }
+    if (nodes[0].active && nodes[2].active) {
+      linesSvg += '<line x1="18%" y1="48%" x2="48%" y2="74%" stroke="#d12a3a" stroke-width="2.2"/>';
+    }
+    [3, 4, 5].forEach(function (idx) {
+      if (nodes[idx].active) {
+        linesSvg += '<line x1="48%" y1="' + (idx === 3 ? "27%" : "74%") + '" x2="82%" y2="' + nodes[idx].y + '%" stroke="#d12a3a" stroke-width="1.8"/>';
+      }
+    });
+
+    var cardsHtml = nodes.map(function (n) {
+      return '<div class="cork-pin-card" style="left:' + n.x + '%;top:' + n.y + '%;opacity:' + (n.active ? "1" : "0.52") + ';">' + n.html + '</div>';
+    }).join("");
+
+    return '<div class="corkboard-3d"><svg class="cork-strings">' + linesSvg + '</svg>' + cardsHtml + '</div>';
+  }
+
   function renderBoardUI() {
     openModal("Investigation Board", function (body) {
       var reqProofs = Math.min(3, state.evidence.length);
+
+      var corkWrap = document.createElement("div");
+      corkWrap.innerHTML = buildCorkboardPreview();
+      body.appendChild(corkWrap.firstChild);
 
       var strip = document.createElement("div");
       strip.className = "board-strip";
@@ -1705,7 +1987,9 @@
             AUDIO.playClick();
             state.board[field] = opt.id;
             saveGame();
+            var scrollPos = el.modalBody.scrollTop;
             renderBoardUI();
+            el.modalBody.scrollTop = scrollPos;
           });
           grid.appendChild(btn);
         });
@@ -1729,7 +2013,7 @@
       var pGrid = document.createElement("div");
       pGrid.className = "board-grid";
       if (state.evidence.length === 0) {
-        pGrid.innerHTML = '<p class="modal-intro">You reached dawn without collecting physical clues — you must accuse based on judgment alone.</p>';
+        pGrid.innerHTML = '<p class="modal-intro">You reached dawn without collecting physical clues — accuse based on judgment alone.</p>';
       } else {
         getSortedEvidenceIds().forEach(function (evId) {
           var ev = DATA.EVIDENCE[evId];
@@ -1751,7 +2035,9 @@
               showToast("You can select up to 3 proofs.", "warn");
             }
             saveGame();
+            var scrollPos = el.modalBody.scrollTop;
             renderBoardUI();
+            el.modalBody.scrollTop = scrollPos;
           });
           pGrid.appendChild(btn);
         });
@@ -1809,31 +2095,33 @@
 
   function playEndingScene(type) {
     var endData = DATA.ENDINGS[type] || DATA.ENDINGS.bad_other;
+    clear3DStageLayers();
     updateTopBar(endData.title);
-    setSceneVisual("dining_room", { sway: true, rain: true, fog: false, lamp: true, dust: true });
+    setSceneVisual("dining_room", { sway: true, rain: true, fog: false, lamp: true });
+    renderConfrontationCast();
     playDialogueSequence(endData.lines, startScene8Abandoned, "Approach the Station");
   }
 
   /* ==================== SCENE 8: ABANDONED STATION ==================== */
   function startScene8Abandoned() {
     closeModal();
+    clear3DStageLayers();
     state.phase = "scene8";
     state.clockMinutes = 335; // 5:35 AM
     saveGame();
     updateTopBar("Unknown Station");
-    el.hotspotsLayer.innerHTML = "";
-    setSceneVisual("abandoned", { sway: false, rain: false, fog: true, lamp: false, dust: false });
+    setSceneVisual("abandoned", { sway: false, rain: false, fog: true, lamp: false });
 
     playDialogueSequence([
       {
         speaker: "Narrator",
         subtag: "Scene 8 — 5:35 AM Dawn Mist",
-        text: "With a long metal shriek, the Midnight Express slows to a stop. Outside waits a pale stone station half swallowed by fog."
+        text: "With a long metal shriek, the Midnight Express grinds to a stop. Outside waits a pale stone station half swallowed by fog."
       },
       {
         speaker: "Detective",
         portrait: "detective",
-        text: "The station sign is cracked clean down the middle — no name at all. This stop was never printed on your ticket."
+        text: "The wooden sign is cracked clean down the middle — no name at all. This stop was never printed on your ticket."
       },
       {
         speaker: "Narrator",
@@ -1842,27 +2130,27 @@
     ], startScene9Epilogue, "Return to Your Cabin");
   }
 
-  /* ==================== SCENE 9: EPILOGUE & TWIST ==================== */
+  /* ==================== SCENE 9: EPILOGUE & 3D SECOND ENVELOPE ==================== */
   function startScene9Epilogue() {
     closeModal();
+    clear3DStageLayers();
     state.phase = "scene9";
     state.clockMinutes = 345; // 5:45 AM
     saveGame();
     updateTopBar("Season 1 Complete");
-    el.hotspotsLayer.innerHTML = "";
-    setSceneVisual("epilogue", { sway: true, rain: false, fog: true, lamp: true, dust: true });
+    setSceneVisual("epilogue", { sway: true, rain: false, fog: true, lamp: true });
 
     if (!state.scene9EnvelopeRead) {
       setDialogueLine(
         "Cabin — Dawn Fog",
-        "The train rolls back into thick white fog. On your cabin pillow waits a second black envelope, sealed in fresh crimson wax. Tap it.",
+        "The train glides into thick white fog. On your cabin pillow waits a second black envelope, sealed in fresh crimson wax. Tap it.",
         null,
         "Scene 9 — 5:45 AM"
       );
       setActions([
         {
           id: "btn-scene9-open",
-          label: "Open Second Letter",
+          label: "Pick Up Second 3D Letter",
           cls: "btn-crimson",
           onClick: openSecondEnvelope
         }
@@ -1872,7 +2160,7 @@
       hs.id = "hs_second_envelope";
       hs.className = "hotspot envelope";
       hs.style.left = "34%";
-      hs.style.top = "72%";
+      hs.style.top = "71%";
       hs.setAttribute("aria-label", "Second Black Envelope");
       hs.innerHTML =
         '<span class="hotspot-ring"><span class="hotspot-core"></span></span>' +
@@ -1893,7 +2181,20 @@
     state.scene9EnvelopeRead = true;
     saveGame();
     el.hotspotsLayer.innerHTML = "";
-    playScene9Outro();
+    openModal("Second Black Envelope", function (body) {
+      S3D.build3DEnvelopeWidget(body, {
+        ticketText: "UNSCHEDULED LINE · BEYOND DAWN",
+        letterQuote: "\"You solved the wrong mystery. The real game begins now.\"",
+        subNote: "— Why were YOUR pen and YOUR report in that room?",
+        buttonId: "btn-close-second-letter",
+        buttonLabel: "Look Out Into the Fog",
+        audio: AUDIO,
+        onContinue: function () {
+          closeModal();
+          playScene9Outro();
+        }
+      });
+    }, "second-envelope");
   }
 
   function playScene9Outro() {
@@ -2020,6 +2321,11 @@
       startScene1();
     });
 
+    el.btnCamReset.addEventListener("click", function () {
+      AUDIO.playClick();
+      S3D.resetCamera();
+    });
+
     el.btnMute.addEventListener("click", function () {
       AUDIO.unlock();
       var m = AUDIO.toggleMute();
@@ -2064,12 +2370,16 @@
       }
     });
 
-    // Optional desktop keyboard shortcuts (tap-only mobile remains 100% primary)
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && activeModal) {
         AUDIO.playClick();
         closeModal();
         return;
+      }
+      if (!activeModal && e.key === "ArrowLeft" && state.phase === "investigate") {
+        S3D.nudgePan(-1);
+      } else if (!activeModal && e.key === "ArrowRight" && state.phase === "investigate") {
+        S3D.nudgePan(1);
       }
       if (!activeModal && (e.key === " " || e.key === "Enter")) {
         if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
@@ -2088,6 +2398,7 @@
 
   function init() {
     cacheDom();
+    S3D.init();
     bindEvents();
     updateMuteUI();
     showTitleScreen();

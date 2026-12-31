@@ -1,4 +1,4 @@
-/* Midnight Train, Season 1: The Secret Journey — Story Data, Painted Art Map & Noir Portraits */
+/* Midnight Train, Season 1: The Secret Journey — Story Data, Real Actors & 3D Room Config */
 (function () {
   "use strict";
 
@@ -18,119 +18,20 @@
     epilogue: "assets/scene_epilogue.webp"
   };
 
-  // Upgraded painterly multi-layered SVG portraits with warm tungsten rim light
-  function wrapPortrait(bgTop, bgBot, inner) {
-    var uid = Math.random().toString(36).slice(2, 7);
-    return '<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">' +
-      '<defs>' +
-      '<linearGradient id="bg_' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + bgTop + '"/><stop offset="100%" stop-color="' + bgBot + '"/></linearGradient>' +
-      '<radialGradient id="rim_' + uid + '" cx="76%" cy="28%" r="58%">' +
-      '<stop offset="0%" stop-color="#f6cc76" stop-opacity="0.34"/><stop offset="100%" stop-color="#f6cc76" stop-opacity="0"/></radialGradient>' +
-      '</defs>' +
-      '<rect width="96" height="96" fill="url(#bg_' + uid + ')"/>' +
-      '<rect width="96" height="96" fill="url(#rim_' + uid + ')"/>' +
-      inner +
-      '<rect width="96" height="96" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="6"/>' +
-      '</svg>';
-  }
-
-  var PORTRAITS = {
-    detective: wrapPortrait("#1a2430", "#0b0e14",
-      '<path d="M10 96 Q48 61 86 96 Z" fill="#2c2118"/>' +
-      '<path d="M26 74 L48 92 L70 74 L62 66 L48 80 L34 66 Z" fill="#463324"/>' +
-      '<path d="M38 72 L48 88 L58 72" fill="#e0cfa9"/>' +
-      '<polygon points="48,76 44,96 52,96" fill="#5e1522"/>' +
-      '<ellipse cx="48" cy="49" rx="16.5" ry="18.5" fill="#d3a682"/>' +
-      '<path d="M33 48 Q33 65 48 67 Q55 67 60 60 Q48 62 33 48 Z" fill="#a87b59" opacity="0.5"/>' +
-      '<path d="M15 36 Q48 25 81 36 L76 40 Q48 31 20 40 Z" fill="#18120e" stroke="#6c5130" stroke-width="0.9"/>' +
-      '<path d="M30 35 Q36 14 48 16 Q60 14 66 35 Z" fill="#241b15"/>' +
-      '<rect x="31" y="30" width="34" height="4" rx="1" fill="#5e1522"/>' +
-      '<path d="M36 44 L44 45.5 M60 44 L52 45.5" stroke="#221710" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cx="41" cy="48" r="2.1" fill="#18120e"/><circle cx="41.6" cy="47.3" r="0.7" fill="#fff"/>' +
-      '<circle cx="55" cy="48" r="2.1" fill="#18120e"/><circle cx="55.6" cy="47.3" r="0.7" fill="#fff"/>' +
-      '<path d="M47.5 48 L46 55 L49.5 55.5" fill="none" stroke="#996d50" stroke-width="1.3" stroke-linecap="round"/>' +
-      '<path d="M42 60 Q48 59 54 60" fill="none" stroke="#6c412d" stroke-width="1.9" stroke-linecap="round"/>'
-    ),
-    victor: wrapPortrait("#2c1814", "#110808",
-      '<path d="M10 96 Q48 60 86 96 Z" fill="#171418"/>' +
-      '<path d="M30 72 L48 94 L66 72" fill="#f0e4cd"/>' +
-      '<polygon points="48,74 40,96 56,96" fill="#7c1826"/>' +
-      '<circle cx="48" cy="79" r="2.3" fill="#f2cf7e"/>' +
-      '<rect x="42" y="61" width="12" height="14" fill="#c79b79"/>' +
-      '<ellipse cx="48" cy="46" rx="17.5" ry="19" fill="#d9b08e"/>' +
-      '<path d="M30 42 Q29 20 48 18 Q67 20 66 42 Q60 28 48 29 Q36 28 30 42 Z" fill="#9ea3a8"/>' +
-      '<path d="M35 28 Q48 20 61 28" fill="none" stroke="#d0d4d8" stroke-width="2"/>' +
-      '<path d="M35 39 L44 41 M61 39 L52 41" stroke="#60656b" stroke-width="2.2" stroke-linecap="round"/>' +
-      '<circle cx="41" cy="44.5" r="2.2" fill="#18120e"/><circle cx="41.6" cy="43.8" r="0.7" fill="#fff"/>' +
-      '<circle cx="55" cy="44.5" r="2.2" fill="#18120e"/><circle cx="55.6" cy="43.8" r="0.7" fill="#fff"/>' +
-      '<path d="M47.5 45 L46 51.5 L50 52" fill="none" stroke="#a67c5d" stroke-width="1.4" stroke-linecap="round"/>' +
-      '<path d="M38 56 Q48 52 58 56 Q52 59 48 57 Q44 59 38 56 Z" fill="#6f7378"/>' +
-      '<path d="M43 60 Q48 59 53 60" fill="none" stroke="#7d4a39" stroke-width="1.6" stroke-linecap="round"/>'
-    ),
-    mira: wrapPortrait("#1e262c", "#0c0f12",
-      '<path d="M12 96 Q48 63 84 96 Z" fill="#26434a"/>' +
-      '<path d="M22 86 Q48 70 74 86" fill="none" stroke="#c99a3a" stroke-width="1.5" opacity="0.7"/>' +
-      '<path d="M38 71 L48 84 L58 71" fill="#ebe0c9"/>' +
-      '<rect x="43" y="61" width="10" height="12" fill="#b4805d"/>' +
-      '<circle cx="48" cy="21" r="9" fill="#161010"/>' +
-      '<path d="M28 50 Q26 24 48 22 Q70 24 68 50 Z" fill="#1d1414"/>' +
-      '<ellipse cx="48" cy="46" rx="16" ry="18" fill="#c6916d"/>' +
-      '<path d="M30 42 Q32 28 48 28 Q64 28 66 42 Q56 32 48 33 Q40 32 30 42 Z" fill="#1d1414"/>' +
-      '<circle cx="41" cy="46" r="5.5" fill="rgba(255,244,214,0.08)" stroke="#e4bc63" stroke-width="1.6"/>' +
-      '<circle cx="55" cy="46" r="5.5" fill="rgba(255,244,214,0.08)" stroke="#e4bc63" stroke-width="1.6"/>' +
-      '<line x1="46.5" y1="46" x2="49.5" y2="46" stroke="#e4bc63" stroke-width="1.6"/>' +
-      '<path d="M36 39 Q41 37 45 40 M60 39 Q55 37 51 40" fill="none" stroke="#1d1414" stroke-width="1.7" stroke-linecap="round"/>' +
-      '<circle cx="41" cy="46" r="2" fill="#161010"/><circle cx="41.6" cy="45.3" r="0.7" fill="#fff"/>' +
-      '<circle cx="55" cy="46" r="2" fill="#161010"/><circle cx="55.6" cy="45.3" r="0.7" fill="#fff"/>' +
-      '<circle cx="48" cy="39" r="1.4" fill="#8f1e2c"/>' +
-      '<path d="M43 58 Q48 56 53 58" fill="none" stroke="#7d4132" stroke-width="1.8" stroke-linecap="round"/>'
-    ),
-    arthur: wrapPortrait("#2a1e14", "#110c08",
-      '<path d="M10 96 Q48 61 86 96 Z" fill="#4f3723"/>' +
-      '<path d="M34 72 L48 88 L62 72" fill="#efe2c6"/>' +
-      '<polygon points="48,78 40,73 40,83" fill="#7c1e28"/>' +
-      '<polygon points="48,78 56,73 56,83" fill="#7c1e28"/>' +
-      '<circle cx="48" cy="78" r="2.1" fill="#9a2634"/>' +
-      '<rect x="42" y="61" width="12" height="14" fill="#c79e7c"/>' +
-      '<ellipse cx="48" cy="47" rx="16.8" ry="18.2" fill="#dbb493"/>' +
-      '<path d="M30 43 Q30 21 49 20 Q68 22 66 43 Q58 29 44 33 Q34 32 30 43 Z" fill="#5b3a20"/>' +
-      '<path d="M37 28 Q49 22 61 30" fill="none" stroke="#855a36" stroke-width="1.8"/>' +
-      '<path d="M36 41 Q41 39 45 43 M51 41 Q56 37 60 40" fill="none" stroke="#3c2412" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cx="41" cy="46" r="2.1" fill="#1b120c"/><circle cx="41.6" cy="45.3" r="0.7" fill="#fff"/>' +
-      '<circle cx="55" cy="46" r="2.1" fill="#1b120c"/><circle cx="55.6" cy="45.3" r="0.7" fill="#fff"/>' +
-      '<path d="M47.5 46 L46 52.5 L49.5 53" fill="none" stroke="#a67c5c" stroke-width="1.3" stroke-linecap="round"/>' +
-      '<path d="M41 58.5 Q49 57 57 55" fill="none" stroke="#7d4430" stroke-width="2" stroke-linecap="round"/>'
-    ),
-    thomas: wrapPortrait("#141e2c", "#080c12",
-      '<path d="M10 96 Q48 61 86 96 Z" fill="#1b293b"/>' +
-      '<path d="M30 72 L48 92 L66 72" fill="none" stroke="#d0a03e" stroke-width="1.4"/>' +
-      '<circle cx="48" cy="79" r="2.4" fill="#f2cf7e"/>' +
-      '<circle cx="48" cy="88" r="2.4" fill="#f2cf7e"/>' +
-      '<rect x="42" y="61" width="12" height="14" fill="#be9676"/>' +
-      '<ellipse cx="48" cy="48" rx="16.2" ry="17.8" fill="#d3ac8c"/>' +
-      '<path d="M22 33 Q48 25 74 33 L69 19 Q48 13 27 19 Z" fill="#1c2a3c" stroke="#d0a03e" stroke-width="1.5"/>' +
-      '<circle cx="48" cy="24" r="3" fill="#f2cf7e"/>' +
-      '<rect x="25" y="32" width="46" height="5.5" rx="2.5" fill="#0d1218"/>' +
-      '<path d="M36 42 L44 43 M52 43 L60 42" stroke="#2c221b" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<circle cx="41" cy="47" r="2.1" fill="#181412"/><circle cx="41.6" cy="46.3" r="0.7" fill="#fff"/>' +
-      '<circle cx="55" cy="47" r="2.1" fill="#181412"/><circle cx="55.6" cy="46.3" r="0.7" fill="#fff"/>' +
-      '<path d="M40 56.5 Q48 53.5 56 56.5" fill="none" stroke="#3b281c" stroke-width="2.6" stroke-linecap="round"/>'
-    ),
-    lena: wrapPortrait("#28131b", "#10080c",
-      '<path d="M12 96 Q48 64 84 96 Z" fill="#641626"/>' +
-      '<path d="M32 72 Q48 80 64 72" fill="none" stroke="#e4bc63" stroke-width="1.3" opacity="0.8"/>' +
-      '<rect x="43" y="60" width="10" height="13" fill="#d0a888"/>' +
-      '<path d="M24 76 Q19 42 32 23 Q48 13 64 23 Q77 42 72 76 Z" fill="#1e1312"/>' +
-      '<ellipse cx="48" cy="46" rx="15.5" ry="17.5" fill="#e5c2a3"/>' +
-      '<path d="M30 46 Q29 24 48 22 Q67 24 66 46 Q60 30 48 33 Q36 30 30 46 Z" fill="#231614"/>' +
-      '<path d="M37 40 Q41 38 45 40 M51 40 Q55 38 59 40" fill="none" stroke="#3a231c" stroke-width="1.5" stroke-linecap="round"/>' +
-      '<circle cx="41" cy="45.5" r="2.3" fill="#1b1210"/><circle cx="41.7" cy="44.7" r="0.8" fill="#fff"/>' +
-      '<circle cx="55" cy="45.5" r="2.3" fill="#1b1210"/><circle cx="55.7" cy="44.7" r="0.8" fill="#fff"/>' +
-      '<path d="M47.5 46 L46.5 51.5 L49 52" fill="none" stroke="#b5896b" stroke-width="1.2" stroke-linecap="round"/>' +
-      '<path d="M43 56.5 Q48 58 53 56.5" fill="none" stroke="#994246" stroke-width="1.9" stroke-linecap="round"/>'
-    )
+  var CHARACTERS = {
+    detective: "assets/char_detective.webp",
+    victor: "assets/char_victor.webp",
+    mira: "assets/char_mira.webp",
+    arthur: "assets/char_arthur.webp",
+    thomas: "assets/char_thomas.webp",
+    lena: "assets/char_lena.webp"
   };
+
+  function renderAvatar(key, altText) {
+    var src = CHARACTERS[key];
+    if (!src) return "";
+    return '<img class="real-avatar" src="' + src + '" alt="' + (altText || key) + '" draggable="false">';
+  }
 
   function iconWrap(inner) {
     return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
@@ -180,7 +81,7 @@
       title: "3. Old Photo of Daniel & Little Girl",
       location: "Victor's Cabin",
       icon: "photo",
-      desc: "A faded photo of signalman Daniel Reed smiling beside a little girl. Written on the back: 'Harrow, 17 March — Never forget.'"
+      desc: "A faded photo of signalman Daniel Reed smiling beside his young daughter at Harrow Bridge. Flip it in 3D to read the back: 'Harrow, 17 March — Never forget.'"
     },
     ev_4: {
       id: "ev_4",
@@ -188,7 +89,7 @@
       title: "4. Half Note — First Half",
       location: "Victor's Cabin",
       icon: "note",
-      desc: "A torn slip of thick cream paper hidden on the desk: \"Thomas, if the girl is really here...\""
+      desc: "A torn slip of thick cream paper left on the desk: \"Thomas, if the girl is really here...\""
     },
     ev_5: {
       id: "ev_5",
@@ -300,7 +201,6 @@
     }
   ];
 
-  // Physical order of cars along the Midnight Express
   var ROOM_ORDER = [
     "dining_room",
     "library",
@@ -313,46 +213,52 @@
     "luggage_car"
   ];
 
-  // Hotspot coordinates calibrated directly to the painted 16:9 artwork
   var ROOMS = {
     victor_cabin: {
       id: "victor_cabin",
       name: "Victor's Cabin",
       shortName: "Victor's Cabin",
       art: "victor_cabin",
+      prevCar: "library",
+      nextCar: "other_cabins",
       desc: "The brass sconce glows warm against mahogany panels. Victor Hale is gone, the door hangs ajar, and the room looks almost too staged.",
       hotspots: [
-        { id: "hs_door", label: "Door", x: 11, y: 38, text: "The brass lock is completely undamaged. Whoever opened this door used a key — or stepped out from the inside." },
-        { id: "hs_note1", label: "Torn Note", x: 49, y: 45, evidence: "ev_4", text: "A torn slip of cream paper on the desk: \"Thomas, if the girl is really here...\" The other half is missing." },
-        { id: "hs_photo", label: "Old Photo", x: 27, y: 63, evidence: "ev_3", text: "An old photo of Daniel Reed and a little girl. On the back: 'Harrow, 17 March — Never forget.' Notice the date: 03/17." },
-        { id: "hs_watch", label: "Watch", x: 35, y: 88, evidence: "ev_1", text: "A shattered gold pocket watch stopped at 11:40 PM — twenty minutes BEFORE the midnight blackout." },
-        { id: "hs_blood", label: "Blood", x: 56, y: 88, evidence: "ev_2", text: "Three neat drops of blood by the desk. No overturned furniture, no broken glass, and no drag marks toward the door." }
+        { id: "hs_door", label: "Door", x: 17, y: 42, text: "The brass lock is completely undamaged. Whoever opened this door used a key — or stepped out from the inside." },
+        { id: "hs_note1", label: "Torn Note", x: 48, y: 46, evidence: "ev_4", text: "A torn slip of cream paper on the desk: \"Thomas, if the girl is really here...\" The other half is missing." },
+        { id: "hs_photo", label: "Old Photo", x: 30, y: 61, evidence: "ev_3", open3D: true, text: "An old sepia photo of Daniel Reed and a little girl. Flip it in 3D to inspect the writing on the back!" },
+        { id: "hs_watch", label: "Watch", x: 36, y: 82, evidence: "ev_1", text: "A shattered gold pocket watch stopped at 11:40 PM — twenty minutes BEFORE the midnight blackout." },
+        { id: "hs_blood", label: "Blood", x: 58, y: 82, evidence: "ev_2", text: "Three neat drops of blood by the desk. No overturned furniture, no broken glass, and no drag marks toward the door." }
       ]
     },
     other_cabins: {
       id: "other_cabins",
       name: "Passenger Cabins",
-      shortName: "Other Cabins",
+      shortName: "Cabins",
       art: "other_cabins",
+      prevCar: "victor_cabin",
+      nextCar: "observation_lounge",
       desc: "Two half-open doors flank the crimson runner: Cabin 2 belongs to pianist Clara Moss; Cabin 3 belongs to Dr. Mira Sen.",
       hotspots: [
-        { id: "hs_lena_bag", label: "Music Case", x: 16, y: 52, evidence: "ev_11", text: "Inside Clara's leather music case sits a folded ID card: 'LENA REED — Daughter of Daniel Reed.'" },
-        { id: "hs_sheet", label: "Sheet Music", x: 19, y: 78, text: "A lullaby written in faint pencil: 'For Lena, when the trains go quiet. — Papa.'" },
-        { id: "hs_mira_desk", label: "Letter", x: 81, y: 68, evidence: "ev_12", text: "An unsent confession letter sealed on Dr. Sen's desk. She admits Victor paid her debts to falsely claim Daniel was drunk!" },
-        { id: "hs_pills", label: "Medicine", x: 88, y: 47, text: "Dr. Sen's amber bottle of sedatives for shaking hands. Almost empty — guilt keeps her awake." }
+        { id: "hs_lena_bag", label: "Music Case", x: 20, y: 48, evidence: "ev_11", text: "Inside Clara's leather music case sits a folded ID card: 'LENA REED — Daughter of Daniel Reed.'" },
+        { id: "hs_sheet", label: "Sheet Music", x: 22, y: 75, text: "A lullaby written in faint pencil: 'For Lena, when the trains go quiet. — Papa.'" },
+        { id: "hs_mira_desk", label: "Letter", x: 76, y: 71, evidence: "ev_12", text: "An unsent confession letter sealed on Dr. Sen's desk. She admits Victor paid her debts to falsely claim Daniel was drunk!" },
+        { id: "hs_pills", label: "Medicine", x: 80, y: 44, text: "Dr. Sen's amber bottle of sedatives for shaking hands. Almost empty — guilt keeps her awake." }
       ]
     },
     dining_room: {
       id: "dining_room",
       name: "Dining Room",
-      shortName: "Dining Room",
+      shortName: "Dining",
       art: "dining_room",
-      desc: "Crystal glasses softly chime with the swaying rails. Dr. Sen sits tense in the left booth; Conductor Thomas watches from the rear door.",
+      nextCar: "library",
+      desc: "Crystal glasses chime softly with the swaying rails. Dr. Mira Sen and Conductor Thomas Grey are right here — tap either person to speak face-to-face.",
+      actors: [
+        { id: "hs_mira", suspect: "mira", x: 23, height: 70, z: 28 },
+        { id: "hs_thomas", suspect: "thomas", x: 76, height: 77, z: 16 }
+      ],
       hotspots: [
-        { id: "hs_mira", label: "Dr. Sen", x: 25, y: 56, type: "person", suspect: "mira" },
         { id: "hs_schedule", label: "Plaque", x: 50, y: 34, text: "Brass route plaque: 'Express — No stops until 5:30 AM.' Yet someone penciled a question mark after the final stop." },
-        { id: "hs_thomas", label: "Thomas", x: 67, y: 53, type: "person", suspect: "thomas" },
-        { id: "hs_table", label: "Table", x: 80, y: 80, text: "Two wine glasses remain untouched from dinner. Victor folded his napkin neatly before heading back to his cabin." }
+        { id: "hs_table", label: "Table", x: 50, y: 76, text: "Two wine glasses remain untouched from dinner. Victor folded his napkin neatly before heading back to his cabin." }
       ]
     },
     library: {
@@ -360,12 +266,14 @@
       name: "Library",
       shortName: "Library",
       art: "library",
+      prevCar: "dining_room",
+      nextCar: "victor_cabin",
       desc: "Old paper, polished walnut, and rain against curved glass. Five crimson leather books stand out brightly along the middle shelf.",
       hotspots: [
-        { id: "hs_bookshelf", label: "Red Books", x: 44, y: 48, type: "bookshelf" },
+        { id: "hs_bookshelf", label: "Red Books", x: 43, y: 47, type: "bookshelf" },
         { id: "hs_secret_door", label: "Secret Door", x: 58, y: 58, type: "secret_enter" },
-        { id: "hs_lamp", label: "Green Lamp", x: 79, y: 57, text: "The brass base is still warm. Someone was reading here right before the midnight blackout." },
-        { id: "hs_desk", label: "Ledger", x: 73, y: 80, text: "An old railway ledger lies open to the Harrow Bridge line. Page 17 has been sliced cleanly out with a razor." }
+        { id: "hs_lamp", label: "Green Lamp", x: 79, y: 52, text: "The brass base is still warm. Someone was reading here right before the midnight blackout." },
+        { id: "hs_desk", label: "Ledger", x: 73, y: 78, text: "An old railway ledger lies open to the Harrow Bridge line. Page 17 has been sliced cleanly out with a razor." }
       ]
     },
     observation_lounge: {
@@ -373,12 +281,16 @@
       name: "Observation Lounge",
       shortName: "Lounge",
       art: "observation_lounge",
-      desc: "Stormy pines blur past the curved panoramic windows. Arthur Cole watches from the crimson armchair while Clara sits near the parlor piano.",
+      prevCar: "other_cabins",
+      nextCar: "kitchen",
+      desc: "Stormy pines blur past the panoramic glass. Arthur Cole stands with his notebook while Clara Moss waits quietly near the parlor piano.",
+      actors: [
+        { id: "hs_arthur", suspect: "arthur", x: 31, height: 73, z: 26 },
+        { id: "hs_lena", suspect: "lena", x: 78, height: 71, z: 22 }
+      ],
       hotspots: [
-        { id: "hs_blueprint", label: "Blueprint", x: 19, y: 42, flag: "foundBookshelfNote", text: "A framed blueprint of Car 4 — with a hidden pencil note taped to the corner: 'Behind the Library shelf. Pull the THIRD RED BOOK.'" },
-        { id: "hs_arthur", label: "Arthur", x: 33, y: 66, type: "person", suspect: "arthur" },
-        { id: "hs_window", label: "Rain Window", x: 59, y: 42, text: "No one could have jumped out at this speed and survived the rocks below. If Victor didn't jump, he's still on this train." },
-        { id: "hs_lena", label: "Clara Moss", x: 81, y: 60, type: "person", suspect: "lena" }
+        { id: "hs_blueprint", label: "Blueprint", x: 18, y: 38, flag: "foundBookshelfNote", text: "A framed blueprint of Car 4 — with a hidden pencil note taped to the corner: 'Behind the Library shelf. Pull the THIRD RED BOOK.'" },
+        { id: "hs_window", label: "Rain Window", x: 55, y: 36, text: "No one could have jumped out at this speed and survived the rocks below. If Victor didn't jump, he's still on this train." }
       ]
     },
     kitchen: {
@@ -386,12 +298,14 @@
       name: "Kitchen",
       shortName: "Kitchen",
       art: "kitchen",
+      prevCar: "observation_lounge",
+      nextCar: "staff_room",
       desc: "Copper pans sway above the glowing coal stove. The cook rests in the pantry, leaving the steel prep counter quiet.",
       hotspots: [
-        { id: "hs_stove", label: "Coal Stove", x: 26, y: 78, evidence: "ev_5", text: "A half-burned scrap peeks from the stove grate: \"...make them look at her. Get me the case.\" It matches the note in Victor's cabin!" },
+        { id: "hs_stove", label: "Coal Stove", x: 25, y: 76, evidence: "ev_5", text: "A half-burned scrap peeks from the stove grate: \"...make them look at her. Get me the case.\" Join it in 3D with Victor's cabin note!" },
         { id: "hs_list", label: "Cook's List", x: 54, y: 72, evidence: "ev_6", text: "The clipboard shows one cold roast tray, bread roll, and flask of water disappeared after midnight." },
-        { id: "hs_knives", label: "Knife Rack", x: 70, y: 38, text: "Every kitchen knife is counted and clean. No blade was taken from here." },
-        { id: "hs_service", label: "Service Door", x: 88, y: 62, text: "This narrow mahogany doorway leads straight back to the staff room and rear luggage car." }
+        { id: "hs_knives", label: "Knife Rack", x: 68, y: 38, text: "Every kitchen knife is counted and clean. No blade was taken from here." },
+        { id: "hs_service", label: "Service Door", x: 82, y: 62, text: "This narrow mahogany doorway leads straight back to the staff room and rear luggage car." }
       ]
     },
     staff_room: {
@@ -399,26 +313,32 @@
       name: "Staff Room",
       shortName: "Staff Room",
       art: "staff_room",
+      prevCar: "kitchen",
+      nextCar: "luggage_car",
       desc: "Crew quarters smell of oil and wet wool. An open breaker box, a red-cross tin cabinet, brass keys, and a logbook tell tonight's real story.",
       hotspots: [
-        { id: "hs_fuse", label: "Fuse Box", x: 22, y: 44, evidence: "ev_8", text: "The main breaker was pulled down by hand, not blown by rain. A white conductor's glove hangs caught on the steel door hinge." },
-        { id: "hs_aid", label: "First-Aid", x: 53, y: 40, evidence: "ev_7", text: "A sterile roll of bandage and antiseptic are missing. A small drop of fresh crimson blood smudges the white tin lid." },
-        { id: "hs_keylog", label: "Key Log", x: 67, y: 73, evidence: "ev_9", text: "The open logbook reads: 'Luggage Car unlocked — 12:03 AM — Key T.' Up on the pegboard, Key T's hook is bare!" },
-        { id: "hs_locker", label: "Locker", x: 89, y: 74, text: "Inside Thomas Grey's iron locker: polished brass buttons, a spare timetable, and a thick envelope of cash." }
+        { id: "hs_fuse", label: "Fuse Box", x: 23, y: 46, evidence: "ev_8", text: "The main breaker was pulled down by hand, not blown by rain. A white conductor's glove hangs caught on the steel door hinge." },
+        { id: "hs_aid", label: "First-Aid", x: 52, y: 40, evidence: "ev_7", text: "A sterile roll of bandage and antiseptic are missing. A small drop of fresh crimson blood smudges the white tin lid." },
+        { id: "hs_keylog", label: "Key Log", x: 64, y: 73, evidence: "ev_9", text: "The open logbook reads: 'Luggage Car unlocked — 12:03 AM — Key T.' Up on the pegboard, Key T's hook is bare!" },
+        { id: "hs_locker", label: "Locker", x: 82, y: 73, text: "Inside Thomas Grey's iron locker: polished brass buttons, a spare timetable, and a thick envelope of cash." }
       ]
     },
     luggage_car: {
       id: "luggage_car",
       name: "Luggage Car",
-      shortName: "Luggage Car",
+      shortName: "Luggage",
       locked: true,
       art: "luggage_car",
-      desc: "A bare bulb swings overhead. Steamer trunks line the wall, and beside the parted crimson curtain glints a silver food tray.",
+      prevCar: "staff_room",
+      desc: "A bare bulb swings overhead. Steamer trunks line the wall, and behind the heavy 3D crimson velvet curtain, someone breathes quietly.",
+      has3DCurtain: true,
+      actors: [
+        { id: "hs_alcove", suspect: "victor", x: 63, height: 74, z: 22, requiresFlag: "foundVictor" }
+      ],
       hotspots: [
-        { id: "hs_trunks", label: "Trunks", x: 16, y: 75, text: "Brass-bound leather trunks stamped 'V. HALE' — packed hastily for a long trip abroad." },
-        { id: "hs_coat", label: "Overcoat", x: 41, y: 50, text: "A completely dry wool overcoat hangs here. Whoever hid in this car never stepped into the storm." },
-        { id: "hs_alcove", label: "Curtain", x: 64, y: 62, type: "victor_spot" },
-        { id: "hs_rear", label: "Rear Door", x: 86, y: 52, text: "Bolted tightly from the inside. Outside lies only rain and dark steel tracks." }
+        { id: "hs_trunks", label: "Trunks", x: 19, y: 73, text: "Brass-bound leather trunks stamped 'V. HALE' — packed hastily for a long trip abroad." },
+        { id: "hs_coat", label: "Overcoat", x: 40, y: 50, text: "A completely dry wool overcoat hangs here. Whoever hid in this car never stepped into the storm." },
+        { id: "hs_rear", label: "Rear Door", x: 82, y: 52, text: "Bolted tightly from the inside. Outside lies only rain and dark steel tracks." }
       ]
     },
     secret_room: {
@@ -427,13 +347,14 @@
       shortName: "Secret Room",
       hiddenUntil: "secretRoomOpen",
       art: "secret_room",
-      desc: "Behind the hinged bookcase, a hidden room hums in warm lamplight. Red string links everyone aboard — and a locked iron suitcase waits on the floor.",
+      prevCar: "library",
+      desc: "Behind the hinged bookcase, a hidden room hums in warm lamplight. Red string links everyone aboard — and a locked 3D iron suitcase waits on the floor.",
       hotspots: [
-        { id: "hs_news", label: "Newspapers", x: 39, y: 24, evidence: "ev_10", text: "A framed newspaper dated 17 March, 12 years ago. Byline: Arthur Cole. It blamed signalman Daniel Reed for the crash." },
+        { id: "hs_news", label: "Newspapers", x: 37, y: 26, evidence: "ev_10", text: "A framed newspaper dated 17 March, 12 years ago. Byline: Arthur Cole. It blamed signalman Daniel Reed for the crash." },
         { id: "hs_photos", label: "Photo Wall", x: 52, y: 46, text: "Portraits of Victor, Mira, Arthur, Thomas, and Lena — connected by red yarn to one shadowed silhouette whose face is scratched out." },
-        { id: "hs_suitcase", label: "Suitcase", x: 45, y: 84, type: "suitcase" },
-        { id: "hs_docs", label: "Old Files", x: 66, y: 69, evidence: "ev_13", text: "A torn police closing report from 12 years ago. No bridge check was ever requested. At the bottom sit YOUR initials: 'J.W.'" },
-        { id: "hs_pen", label: "Brass Pen", x: 82, y: 46, flag: "foundPen", text: "A worn brass fountain pen rests in the inkwell. Engraved on the clip: 'J.W.' — you lost this pen twelve years ago. How did it get here?" }
+        { id: "hs_suitcase", label: "Suitcase", x: 44, y: 81, type: "suitcase" },
+        { id: "hs_docs", label: "Old Files", x: 65, y: 69, evidence: "ev_13", text: "A torn police closing report from 12 years ago. No bridge check was ever requested. At the bottom sit YOUR initials: 'J.W.'" },
+        { id: "hs_pen", label: "Brass Pen", x: 80, y: 46, flag: "foundPen", text: "A worn brass fountain pen rests in the inkwell. Engraved on the clip: 'J.W.' — you lost this pen twelve years ago. How did it get here?" }
       ]
     }
   };
@@ -445,7 +366,7 @@
       role: "Journalist",
       portrait: "arthur",
       room: "observation_lounge",
-      dinnerIntro: "Arthur Cole smirks over his whiskey glass. A headline hunter with sharp eyes and zero patience.",
+      dinnerIntro: "Arthur Cole smirks over his notebook — a headline hunter with sharp eyes and zero patience.",
       dinnerQ: "What brings a reporter onto this train?",
       dinnerA: "Same reason as everyone — a black ticket I didn't ask for. I write about scandals, Detective. This train smells like one.",
       defensiveLine: "Careful, Detective. Throw junk at me again and my next column will carry your name.",
@@ -491,7 +412,7 @@
       role: "Pianist",
       portrait: "lena",
       room: "observation_lounge",
-      dinnerIntro: "Clara Moss sits quietly at the table's edge, fingers resting like she's hearing a song no one else knows.",
+      dinnerIntro: "Clara Moss watches quietly from the crimson booth, hands resting like she hears a melody no one else knows.",
       dinnerQ: "Why are you traveling alone tonight?",
       dinnerA: "The letter promised answers. Wait... You really don't remember me, Detective? Never mind. It was a long time ago.",
       defensiveLine: "Please stop accusing me with things that aren't mine. I'm tired of being blamed for someone else's storm.",
@@ -535,14 +456,14 @@
       role: "Physician",
       portrait: "mira",
       room: "dining_room",
-      dinnerIntro: "Dr. Mira Sen grips her glass tightly. Her polite smile never quite reaches her tired eyes.",
+      dinnerIntro: "Dr. Mira Sen clasps her hands tightly behind round gold spectacles, her polite smile full of quiet dread.",
       dinnerQ: "Do you know any of these passengers?",
       dinnerA: "I know Victor Hale from charity committees years back. As for the rest... I prefer quiet company.",
       defensiveLine: "Please, Detective! That has nothing to do with me. Leave me alone unless you have real proof.",
       lieBrokenTitle: "Confession Forced",
       lieTopicId: "t1",
       lieEvidence: "ev_12",
-      lieBrokenReply: "Mira covers her face, tears slipping past her rings. \"Yes! I wrote that letter! Daniel Reed wasn't drunk that night — he had a clean blood test! Victor paid my hospital debts and made me sign the lie. I've been haunted for twelve years.\"",
+      lieBrokenReply: "Mira covers her face, tears slipping past her glasses. \"Yes! I wrote that letter! Daniel Reed wasn't drunk that night — he had a clean blood test! Victor paid my hospital debts and made me sign the lie. I've been haunted for twelve years.\"",
       topics: [
         {
           id: "t1",
@@ -579,7 +500,7 @@
       role: "Conductor",
       portrait: "thomas",
       room: "dining_room",
-      dinnerIntro: "Conductor Thomas Grey stands with spotless brass buttons and calm, practiced posture.",
+      dinnerIntro: "Conductor Thomas Grey stands in immaculate navy wool and white cotton gloves, calm and watchful.",
       dinnerQ: "How long have you worked this line?",
       dinnerA: "Fourteen years, Detective. Trains run on order. Tonight, however, someone off the manifest booked us all.",
       defensiveLine: "With respect, Detective, wild guesses waste precious minutes before dawn.",
@@ -627,7 +548,7 @@
       portrait: "victor",
       room: "luggage_car",
       hiddenUntil: "foundVictor",
-      dinnerIntro: "Director Victor Hale smiles broadly — the smile of a man used to buying silence.",
+      dinnerIntro: "Director Victor Hale adjusts his crimson silk cravat with the cold smile of a man used to buying silence.",
       dinnerQ: "Why are you on this old night train?",
       dinnerA: "The letter dared me to board. I'm a businessman, Detective — when someone holds old paper over your head, you come to buy it or burn it.",
       defensiveLine: "Careful who you point fingers at. I still own more lawyers than you have badges.",
@@ -733,7 +654,8 @@
 
   window.GAME_DATA = {
     ASSETS: ASSETS,
-    PORTRAITS: PORTRAITS,
+    CHARACTERS: CHARACTERS,
+    renderAvatar: renderAvatar,
     EV_ICONS: EV_ICONS,
     EVIDENCE_ORDER: EVIDENCE_ORDER,
     EVIDENCE: EVIDENCE,
